@@ -1,0 +1,81 @@
+# pxa-vm-exporter 모니터링 (namespace: monitoring)
+# 전제: Prometheus Operator 0.65 이상(ScrapeConfig CRD 설치됨).
+# 대상 Prometheus: k8s-monitoring-kube-promet-prometheus (chart kube-prometheus-stack 76.4.1, v3.5.0)
+#   scrapeConfigSelector: {release: k8s-monitoring}  -> ScrapeConfig에 이 라벨 필수
+#   ruleSelector: {}, 각 *NamespaceSelector: {}       -> PrometheusRule은 라벨 불필요, 모든 namespace 허용
+# 적용: kubectl apply -f pxa-vm-monitoring.yaml
+# 확인: kubectl -n monitoring get scrapeconfig,prometheusrule
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: pxa-vm
+  namespace: monitoring
+  labels:
+    release: k8s-monitoring   # Prometheus.spec.scrapeConfigSelector.matchLabels와 일치해야 함
+spec:
+  jobName: pxa-vm
+  metricsPath: /metrics
+  scheme: HTTP
+  scrapeInterval: 15s
+  scrapeTimeout: 5s
+  staticConfigs:
+    # VM마다 한 항목. 수백 대이면 deploy/grafana/gen_scrapeconfig.py로 CSV에서 생성한다.
+    # group 라벨은 deploy/grafana 대시보드의 그룹 요약·선택에 쓰인다.
+    - targets: ["10.20.1.11:19100"]
+      labels: {env: prd, group: web, vm: web-01}
+    - targets: ["10.20.1.12:19100"]
+      labels: {env: prd, group: ap, vm: ap-01}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pxa-vm
+  namespace: monitoring
+  # Prometheus.spec.ruleSelector가 {}라서 모든 PrometheusRule을 읽는다. release 라벨 불필요.
+spec:
+  groups:
+    - name: pxa-vm
+      rules:
+        - alert: PxaExporterDown
+          expr: up{job="pxa-vm"} == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $labels.vm }}: exporter에 접근할 수 없음"
+        - alert: PxaServiceDown
+          expr: pxa_service_state{state="down"} == 1
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $labels.vm }}/{{ $labels.service }}: 서비스 중단"
+        - alert: PxaServiceUnknown
+          expr: pxa_service_state{state="unknown"} == 1
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.vm }}/{{ $labels.service }}: 상태 판정 불가(권한·판독 오류)"
+        - alert: PxaCollectorFailing
+          expr: pxa_collector_success == 0
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.vm }}: 수집기 {{ $labels.collector }} {{ $labels.service }} 실패"
+        - alert: PxaLogLagHigh
+          expr: pxa_log_lag_bytes > 50e6
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.vm }}/{{ $labels.service }}: 로그 적체 50MB 초과"
+        - alert: PxaMultiprocFilesHigh
+          expr: pxa_application_multiproc_files > 500   # 임계값은 worker 수와 교체 주기에 맞춰 조정
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.vm }}/{{ $labels.service }}: multiprocess db 파일 누적"
+        - alert: PxaExporterCpuHigh
+          expr: rate(process_cpu_seconds_total{job="pxa-vm"}[5m]) > 0.8
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $labels.vm }}: exporter CPU가 1코어 한도에 근접"

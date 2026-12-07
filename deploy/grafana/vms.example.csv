@@ -1,0 +1,6 @@
+group,vm,ip,env
+web-prd,web-01,10.20.1.11,prd
+web-prd,web-02,10.20.1.12,prd
+ap-order,ap-01,10.20.2.11,prd
+ap-order,ap-02,10.20.2.12,prd
+agent,agent-01,10.20.3.11,prd
