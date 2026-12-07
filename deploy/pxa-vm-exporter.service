@@ -1,0 +1,18 @@
+# systemd user unit: ~/.config/systemd/user/pxa-vm-exporter.service
+# 관리자가 한 번 `loginctl enable-linger <계정>`을 적용해야 로그아웃·재부팅 후에도 유지된다.
+[Unit]
+Description=PXA VM exporter (Prometheus)
+Documentation=file://%h/pxa-vm-exporter/README.md
+
+[Service]
+Type=simple
+ExecStart=%h/pxa-vm-exporter/venv/bin/pxa-vm-exporter --config %h/.config/pxa-vm-exporter/config.yaml
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+UnsetEnvironment=PROMETHEUS_MULTIPROC_DIR
+NoNewPrivileges=yes
+# 관리 IP가 늦게 올라오는 경우 bind 실패 후 재시도된다.
+
+[Install]
+WantedBy=default.target

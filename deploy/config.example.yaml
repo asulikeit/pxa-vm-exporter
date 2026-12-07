@@ -1,0 +1,66 @@
+# pxa-vm-exporter 설정 예시 (설계서 v2 §4)
+# 각 VM에 존재하는 서비스만 등록하고, 실제 실행 인자·바인드 주소·로그 샘플을 확인해 적용한다.
+# 적용 전 `pxa-vm-exporter --config <파일> --check-config`로 판정 결과와 권한을 확인한다.
+
+exporter:
+  listen_address: "10.20.1.11"     # VM 관리 IP
+  listen_port: 19100
+  cpu_affinity: last_allowed       # first_allowed | last_allowed | <CPU 번호> | none
+  collection_deadline_seconds: 3
+  inventory_refresh_seconds: 600
+  log_level: INFO
+
+host:
+  disk_devices: ["sda", "sdb"]     # 비우면 /sys/block의 물리 디스크 자동 선택
+  network_interfaces: ["ens192"]   # 비우면 물리 NIC·bond 자동 선택(slave 제외)
+
+services:
+  - name: web-front
+    kind: webtob
+    checks:
+      listen: {address: "0.0.0.0", port: 8443}
+    access_log:
+      path: /app/webtob/log/access.log
+      format: webtob_5fix4_default  # %h %t "%r" %s %b %D (%D=ms). common|combined|custom 가능
+      poll_seconds: 2
+      start_position: end
+      max_bytes_per_poll: 8388608
+      max_seconds_per_poll: 0.5
+      route_groups:
+        - {name: api, prefix: /api/}
+        - {name: static, regex: '\.(js|css|png|svg|woff2?)$'}
+      route_group_default: other
+
+  - name: jeus-api
+    kind: jeus
+    checks:
+      policy: all
+      process:
+        executable_basename: java
+        argv_contains_exact: "-Dservice.name=jeus-api"
+        user: jeus                 # hidepid 환경에서 Down/Unknown 구분에 사용
+        min_count: 1
+      listen: {address: "0.0.0.0", port: 8080}
+    application_metrics:
+      # JEUS에 WAR로 배포한 Spring Boot는 별도 관리 포트를 열 수 없으므로 JEUS 리스너의 컨텍스트 경로 사용
+      url: http://127.0.0.1:8080/api/actuator/prometheus
+      timeout_seconds: 1
+      profile: java_application
+      route_groups:
+        - {name: orders, prefix: /orders}
+    inventory_file: /app/jeus-api/deploy-info.json
+
+  - name: agent-gateway
+    kind: uvicorn
+    checks:
+      process:
+        executable_basename: python3.13
+        argv_contains_exact: "gateway.main:app"
+        include_descendants: true
+        min_count: 1
+        min_descendants: 4         # resource_tracker 등 보조 프로세스 제외한 worker 수
+    application_metrics:
+      multiprocess_dir: /app/agent-gateway/run/prom-multiproc
+      profile: python_application
+      extra_buckets: [120, 300]
+    inventory_file: /app/agent-gateway/deploy-info.json
