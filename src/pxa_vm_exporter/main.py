@@ -11,7 +11,7 @@ import signal
 import sys
 import threading
 
-from .config import ConfigError, load_config
+from .config import ConfigError, load_config, resolve_listen_address
 
 log = logging.getLogger("pxa_vm_exporter")
 
@@ -66,9 +66,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"cpu affinity error: {e}", file=sys.stderr)
         return 3
 
+    try:
+        listen_address = resolve_listen_address(cfg.exporter)
+    except ConfigError as e:
+        print(f"config error: {e}", file=sys.stderr)
+        return 2
+
     from .collector import Exporter  # noqa: E402  (after affinity)
 
-    exporter = Exporter(cfg, affinity_cpu=cpu)
+    exporter = Exporter(cfg, affinity_cpu=cpu, listen_address=listen_address)
 
     if args.check_config:
         print(json.dumps(exporter.diagnose(), ensure_ascii=False, indent=2))
@@ -85,9 +91,9 @@ def main(argv: list[str] | None = None) -> int:
     from .server import make_server
 
     try:
-        server = make_server(cfg.exporter.listen_address, cfg.exporter.listen_port, exporter)
+        server = make_server(listen_address, cfg.exporter.listen_port, exporter)
     except OSError as e:
-        print(f"cannot listen on {cfg.exporter.listen_address}:{cfg.exporter.listen_port}: {e}", file=sys.stderr)
+        print(f"cannot listen on {listen_address}:{cfg.exporter.listen_port}: {e}", file=sys.stderr)
         return 4
     exporter.start()
 
@@ -97,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
 
     signal.signal(signal.SIGTERM, _shutdown)
     signal.signal(signal.SIGINT, _shutdown)
-    log.info("listening on %s:%d", cfg.exporter.listen_address, cfg.exporter.listen_port)
+    log.info("listening on %s:%d", listen_address, cfg.exporter.listen_port)
     try:
         server.serve_forever(poll_interval=0.5)
     finally:

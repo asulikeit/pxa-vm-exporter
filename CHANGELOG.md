@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.0
+- 호스트: 파일시스템 용량·inode·읽기전용(`pxa_filesystem_*`), load average(`pxa_host_load1/5/15`), 부팅 시각(`pxa_host_boot_time_seconds`). 마운트별 타임아웃, 장치 중복 제거, 로컬 fstype만 자동 선택.
+- 디스크·NIC는 scrape마다 재탐색(핫애드 반영).
+- 수집기: 앱 메트릭 fetch를 HTTP/1.0 raw socket + 전체 deadline으로 교체, 서비스당 in-flight 1개로 제한, 실제 소요 시간 기록. inventory 상태는 캐시 상태로 계속 보고(`cached`).
+- 서버: HTTP/1.1 keep-alive.
+- 설정: `listen_interface`, `${VAR}`/`${VAR:-default}` 확장(listen 항목 한정), `host.filesystems`. `--check-config`에 version·listen_address 표시.
+- 대시보드: job/env 필터, `$__rate_interval`, 5xx 0% 처리, 숫자 심각도 정렬, 상위 N 변수, 패널 분리, VM 현황에 5xx·p95·디스크·load·가동시간 열, 그룹 요약에 디스크 열, 그룹 상세 전용 대시보드.
+- 알림: group 라벨 표기, 파일시스템·inode·읽기전용·재부팅 알림 추가.
+
+## 0.1.0
+- 최초 릴리스.

@@ -6,6 +6,7 @@ from __future__ import annotations
 import errno
 import ipaddress
 import os
+import re
 from dataclasses import dataclass, field
 
 TCP_LISTEN = "0A"
@@ -36,6 +37,26 @@ class NetDevStat:
     rx_drop: int
     tx_bytes: int
     tx_drop: int
+
+
+@dataclass(frozen=True, slots=True)
+class MountInfo:
+    device: str
+    mountpoint: str
+    fstype: str
+    options: tuple[str, ...]
+
+    @property
+    def readonly(self) -> bool:
+        return "ro" in self.options
+
+
+_MOUNT_ESC = re.compile(r"\\([0-7]{3})")
+
+
+def _unescape_mount(value: str) -> str:
+    """/proc/self/mounts escapes space, tab, newline and backslash as octal (\\040 ...)."""
+    return _MOUNT_ESC.sub(lambda m: chr(int(m.group(1), 8)), value)
 
 
 @dataclass(slots=True)
@@ -131,6 +152,7 @@ class Procfs:
         self.sysfs = sysfs.rstrip("/") or "/"
         self.clk_tck = os.sysconf("SC_CLK_TCK")
         self.page_size = os.sysconf("SC_PAGE_SIZE")
+        self.statvfs = os.statvfs  # replaceable in tests
 
     def _p(self, *parts: str) -> str:
         return os.path.join(self.root, *parts)
@@ -324,6 +346,22 @@ class Procfs:
             table.procs[pid] = info
             table.children.setdefault(info.ppid, []).append(pid)
         return table
+
+    # ------------------------------------------------------- load, mounts
+
+    def read_loadavg(self) -> tuple[float, float, float]:
+        f = self._read("loadavg").split()
+        return float(f[0]), float(f[1]), float(f[2])
+
+    def read_mounts(self) -> list[MountInfo]:
+        out: list[MountInfo] = []
+        for line in self._read("self", "mounts").splitlines():
+            f = line.split()
+            if len(f) < 4:
+                continue
+            out.append(MountInfo(device=_unescape_mount(f[0]), mountpoint=_unescape_mount(f[1]),
+                                 fstype=f[2], options=tuple(f[3].split(","))))
+        return out
 
     # ------------------------------------------------------------------- tcp
 

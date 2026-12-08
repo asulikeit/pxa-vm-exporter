@@ -44,6 +44,9 @@ class FakeSystem:
                    " face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n"
                    "    lo: 100 1 0 0 0 0 0 0 100 1 0 0 0 0 0 0\n"
                    "ens192: 5000 50 0 3 0 0 0 0 7000 60 0 4 0 0 0 0\n")
+        self.write("loadavg", "0.50 1.25 2.00 1/300 12345\n")
+        self.mounts: list[str] = []
+        self.flush_mounts()
         self.write("self/mountinfo", "22 1 0:21 / /proc rw,nosuid,nodev,noexec,relatime shared:12 - proc proc rw\n")
         self.write("sys/kernel/osrelease", "5.14.0-570.el9.x86_64\n")
         for d in ("sda",):
@@ -52,6 +55,14 @@ class FakeSystem:
         (self.sys / "class" / "net" / "ens192" / "device").mkdir(parents=True)
         (self.sys / "class" / "net" / "lo").mkdir(parents=True)
         self.flush_tcp()
+
+    def add_mount(self, device: str, mountpoint: str, fstype: str = "xfs", options: str = "rw,relatime") -> None:
+        esc = mountpoint.replace("\\", "\\134").replace(" ", "\\040")
+        self.mounts.append(f"{device} {esc} {fstype} {options} 0 0")
+        self.flush_mounts()
+
+    def flush_mounts(self) -> None:
+        self.write("self/mounts", "".join(l + "\n" for l in self.mounts))
 
     def write(self, rel: str, text: str) -> None:
         p = self.proc / rel

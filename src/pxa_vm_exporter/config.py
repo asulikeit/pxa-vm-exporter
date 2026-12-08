@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 import math
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -104,6 +105,7 @@ class ServiceConfig:
 @dataclass
 class ExporterConfig:
     listen_address: str = "127.0.0.1"
+    listen_interface: str | None = None  # resolved to the interface's IPv4 address at startup
     listen_port: int = 19100
     cpu_affinity: str | int = "last_allowed"
     collection_deadline_seconds: float = 3.0
@@ -114,10 +116,27 @@ class ExporterConfig:
     log_level: str = "INFO"
 
 
+DEFAULT_FS_TYPES = ("ext2", "ext3", "ext4", "xfs", "btrfs", "vfat", "f2fs")
+
+
+@dataclass
+class FilesystemConfig:
+    """Filesystem space/inode collection. With `mountpoints` empty, local mounts of `fstypes` are
+    discovered from /proc/self/mounts on every scrape. Network filesystems are not discovered by
+    default because statvfs on a stale NFS mount can block."""
+
+    enabled: bool = True
+    mountpoints: list[str] = field(default_factory=list)
+    fstypes: tuple[str, ...] = DEFAULT_FS_TYPES
+    exclude_mountpoints: list[str] = field(default_factory=list)  # fnmatch patterns
+    mount_timeout_seconds: float = 1.0
+
+
 @dataclass
 class HostConfig:
     disk_devices: list[str] = field(default_factory=list)
     network_interfaces: list[str] = field(default_factory=list)
+    filesystems: FilesystemConfig = field(default_factory=FilesystemConfig)
 
 
 @dataclass
@@ -148,6 +167,43 @@ def _num(value: Any, where: str, *, minimum: float | None = None, integer: bool 
     if minimum is not None and value < minimum:
         raise ConfigError(f"{where}: must be >= {minimum}")
     return value
+
+
+_ENV_RE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*))?\}$")
+
+
+def _expand_env(value: Any, where: str) -> Any:
+    """`${NAME}` or `${NAME:-default}` -> environment value. Only used for listen settings, so
+    regular expressions elsewhere in the file (which may contain `$`) are never touched."""
+    if not isinstance(value, str):
+        return value
+    m = _ENV_RE.match(value.strip())
+    if not m:
+        return value
+    name, default = m.group(1), m.group(2)
+    got = os.environ.get(name)
+    if got:
+        return got
+    if default is None:
+        raise ConfigError(f"{where}: environment variable {name} is not set")
+    return default
+
+
+def resolve_listen_address(ex: "ExporterConfig") -> str:
+    """Return the IP to bind. With listen_interface, read that interface's IPv4 address."""
+    if not ex.listen_interface:
+        return ex.listen_address
+    import fcntl
+    import socket
+    import struct
+
+    ifname = ex.listen_interface.encode()[:15]
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            packed = fcntl.ioctl(sock.fileno(), 0x8915, struct.pack("256s", ifname))  # SIOCGIFADDR
+        except OSError as e:
+            raise ConfigError(f"exporter.listen_interface: {ex.listen_interface!r} has no IPv4 address ({e})") from e
+    return socket.inet_ntoa(packed[20:24])
 
 
 def _check_keys(d: dict, allowed: set[str], where: str) -> None:
@@ -353,13 +409,23 @@ def parse_config(data: dict) -> Config:
     ex_raw = data.get("exporter") or {}
     _check_keys(
         ex_raw,
-        {"listen_address", "listen_port", "cpu_affinity", "collection_deadline_seconds",
+        {"listen_address", "listen_interface", "listen_port", "cpu_affinity", "collection_deadline_seconds",
          "inventory_refresh_seconds", "procfs_root", "sysfs_root", "os_release_path", "log_level"},
         "exporter",
     )
+    raw_addr = _expand_env(ex_raw.get("listen_address"), "exporter.listen_address")
+    raw_if = _expand_env(ex_raw.get("listen_interface"), "exporter.listen_interface")
+    raw_port = _expand_env(ex_raw.get("listen_port", 19100), "exporter.listen_port")
+    if raw_addr is not None and raw_if is not None:
+        raise ConfigError("exporter: set only one of listen_address and listen_interface")
+    if isinstance(raw_port, str):
+        if not raw_port.isdigit():
+            raise ConfigError(f"exporter.listen_port: expected a number, got {raw_port!r}")
+        raw_port = int(raw_port)
     ex = ExporterConfig(
-        listen_address=str(ex_raw.get("listen_address", "127.0.0.1")),
-        listen_port=_num(ex_raw.get("listen_port", 19100), "exporter.listen_port", minimum=1, integer=True),
+        listen_address=str(raw_addr if raw_addr is not None else "127.0.0.1"),
+        listen_interface=str(raw_if) if raw_if is not None else None,
+        listen_port=_num(raw_port, "exporter.listen_port", minimum=1, integer=True),
         cpu_affinity=ex_raw.get("cpu_affinity", "last_allowed"),
         collection_deadline_seconds=float(_num(ex_raw.get("collection_deadline_seconds", 3.0), "exporter.collection_deadline_seconds", minimum=0.1)),
         inventory_refresh_seconds=float(_num(ex_raw.get("inventory_refresh_seconds", 600), "exporter.inventory_refresh_seconds", minimum=10)),
@@ -376,11 +442,29 @@ def parse_config(data: dict) -> Config:
     except ValueError as e:
         raise ConfigError(f"exporter.listen_address: {e}") from e
 
+    if ex.listen_port > 65535:
+        raise ConfigError("exporter.listen_port: out of range")
     host_raw = data.get("host") or {}
-    _check_keys(host_raw, {"disk_devices", "network_interfaces"}, "host")
+    _check_keys(host_raw, {"disk_devices", "network_interfaces", "filesystems"}, "host")
+    fs_raw = host_raw.get("filesystems") or {}
+    _check_keys(fs_raw, {"enabled", "mountpoints", "fstypes", "exclude_mountpoints", "mount_timeout_seconds"},
+                "host.filesystems")
+    fsc = FilesystemConfig(
+        enabled=bool(fs_raw.get("enabled", True)),
+        mountpoints=list(_as_tuple_str(fs_raw.get("mountpoints"), "host.filesystems.mountpoints")),
+        exclude_mountpoints=list(_as_tuple_str(fs_raw.get("exclude_mountpoints"), "host.filesystems.exclude_mountpoints")),
+        mount_timeout_seconds=float(_num(fs_raw.get("mount_timeout_seconds", 1.0),
+                                         "host.filesystems.mount_timeout_seconds", minimum=0.1)),
+    )
+    if "fstypes" in fs_raw:
+        fsc.fstypes = _as_tuple_str(fs_raw["fstypes"], "host.filesystems.fstypes")
+    for mp in fsc.mountpoints:
+        if not mp.startswith("/"):
+            raise ConfigError(f"host.filesystems.mountpoints: {mp!r} must be an absolute path")
     host = HostConfig(
         disk_devices=list(_as_tuple_str(host_raw.get("disk_devices"), "host.disk_devices")),
         network_interfaces=list(_as_tuple_str(host_raw.get("network_interfaces"), "host.network_interfaces")),
+        filesystems=fsc,
     )
 
     services = [_parse_service(s, i) for i, s in enumerate(data.get("services") or [])]

@@ -6,7 +6,9 @@ from __future__ import annotations
 import glob
 import logging
 import os
-import urllib.request
+import socket
+import time
+import urllib.parse
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -55,15 +57,62 @@ def status_class(code: str) -> str:
 
 
 def _fetch_url(cfg: AppMetricsConfig) -> list[Any]:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never use HTTP(S)_PROXY for loopback
-    req = urllib.request.Request(cfg.url, headers={"Accept": "text/plain;version=0.0.4"})
+    """GET the local metrics endpoint with one deadline for the whole exchange.
+
+    A plain HTTP/1.0 request over a raw socket: the server cannot answer with chunked encoding and
+    closes the connection when done, so the body is "read until EOF". `timeout_seconds` is the total
+    budget (not a per-recv() timeout), so a server that trickles bytes cannot hold the collector
+    thread past the deadline."""
+    u = urllib.parse.urlsplit(cfg.url)
+    host, port = u.hostname, u.port or 80
+    path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+    deadline = time.monotonic() + cfg.timeout_seconds
+
+    def remaining() -> float:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise AppFetchError(f"timed out after {cfg.timeout_seconds}s")
+        return left
+
+    request = (f"GET {path} HTTP/1.0\r\nHost: {u.netloc}\r\n"
+               "Accept: text/plain;version=0.0.4\r\nUser-Agent: pxa-vm-exporter\r\n\r\n").encode("ascii", "replace")
+    buf = bytearray()
     try:
-        with opener.open(req, timeout=cfg.timeout_seconds) as resp:
-            if resp.status != 200:
-                raise AppFetchError(f"HTTP {resp.status}")
-            body = resp.read(MAX_BODY + 1)
-    except OSError as e:
-        raise AppFetchError(str(e)) from e
+        with socket.create_connection((host, port), timeout=remaining()) as sock:
+            sock.settimeout(remaining())
+            sock.sendall(request)
+            while True:
+                sock.settimeout(remaining())
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+                if len(buf) > MAX_BODY + 65536:
+                    raise AppFetchError("response too large")
+    except OSError as e:  # includes socket.timeout
+        raise AppFetchError(str(e) or e.__class__.__name__) from e
+
+    head, sep, body = bytes(buf).partition(b"\r\n\r\n")
+    if not sep:
+        raise AppFetchError("malformed HTTP response")
+    lines = head.split(b"\r\n")
+    try:
+        status = int(lines[0].split(None, 2)[1])
+    except (IndexError, ValueError):
+        raise AppFetchError("malformed HTTP status line") from None
+    if status != 200:
+        raise AppFetchError(f"HTTP {status}")
+    for line in lines[1:]:
+        k, _, v = line.partition(b":")
+        k = k.strip().lower()
+        if k == b"transfer-encoding" and b"chunked" in v.lower():
+            raise AppFetchError("chunked response to an HTTP/1.0 request is not supported")
+        if k == b"content-length":
+            try:
+                if len(body) < int(v.strip()):
+                    raise AppFetchError("truncated response")
+            except ValueError:
+                raise AppFetchError("bad Content-Length") from None
     if len(body) > MAX_BODY:
         raise AppFetchError("response too large")
     try:

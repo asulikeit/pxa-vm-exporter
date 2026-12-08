@@ -24,7 +24,8 @@ class _Server(ThreadingHTTPServer):
 def make_server(address: str, port: int, exporter) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         server_version = "pxa-vm-exporter"
-        timeout = 10
+        protocol_version = "HTTP/1.1"  # keep-alive: Prometheus reuses one connection per target
+        timeout = 60  # idle connections are dropped after this; must exceed the 15 s scrape interval
 
         def _send(self, code: int, body: bytes, ctype: str) -> None:
             self.send_response(code)

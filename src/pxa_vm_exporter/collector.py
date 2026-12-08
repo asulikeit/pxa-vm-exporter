@@ -10,6 +10,7 @@ import os
 import pwd
 import threading
 import time
+from dataclasses import dataclass
 from typing import Any, Callable
 
 from prometheus_client import CollectorRegistry, ProcessCollector, generate_latest
@@ -25,11 +26,24 @@ from .weblog import LogWorker
 
 log = logging.getLogger(__name__)
 
+# (collector, service, ok, duration_seconds, cached). `cached` entries re-report an earlier run
+# (inventory refreshes only every inventory_refresh_seconds) and must not refresh last-success.
+Result = tuple[str, str, bool, float, bool]
+
+
+@dataclass
+class _AppResult:
+    ops: list | None
+    nfiles: int | None
+    error: str | None
+    elapsed: float
+
 
 class Exporter:
-    def __init__(self, cfg: Config, affinity_cpu: int | None = None) -> None:
+    def __init__(self, cfg: Config, affinity_cpu: int | None = None, listen_address: str | None = None) -> None:
         self.cfg = cfg
         self.affinity_cpu = affinity_cpu
+        self.listen_address = listen_address
         self.fs = Procfs(cfg.exporter.procfs_root, cfg.exporter.sysfs_root)
         self.host = HostCollectors(cfg, self.fs)
         self.vis = self.fs.visibility()
@@ -37,12 +51,14 @@ class Exporter:
             s.name: ServiceChecker(s, self.fs) for s in cfg.services if s.process is not None or s.listen is not None
         }
         self.log_workers = {s.name: LogWorker(s.name, s.access_log) for s in cfg.services if s.access_log is not None}
-        self.app = {
-            s.name: AppTransformer(s.name, s.application_metrics) for s in cfg.services if s.application_metrics is not None
-        }
-        self.pool = cf.ThreadPoolExecutor(max_workers=max(1, min(8, len(self.app))), thread_name_prefix="app")
+        self._app_services = {s.name: s for s in cfg.services if s.application_metrics is not None}
+        self.app = {name: AppTransformer(name, s.application_metrics) for name, s in self._app_services.items()}
+        # At most one in-flight fetch per service (see collect), so one worker per service is always enough.
+        self.pool = cf.ThreadPoolExecutor(max_workers=max(1, len(self.app)), thread_name_prefix="app")
+        self._app_inflight: dict[str, cf.Future] = {}
         self._last_success: dict[tuple[str, str], float] = {}
         self._inventory_due = 0.0
+        self._inventory_status: tuple[bool, float] | None = None
         self._host_info: dict[str, str] | None = None
         self._service_info: dict[str, dict[str, str]] = {}
         self._self_collector = ProcessCollector(registry=None)
@@ -83,7 +99,7 @@ class Exporter:
 
     # ------------------------------------------------------------ helpers
 
-    def _run(self, results: list, collector: str, service: str, fn: Callable[[], Any]) -> Any:
+    def _run(self, results: list[Result], collector: str, service: str, fn: Callable[[], Any]) -> Any:
         t0 = time.perf_counter()
         ok, out = True, None
         try:
@@ -94,15 +110,20 @@ class Exporter:
         except Exception as e:  # one collector must never break the scrape
             ok = False
             log.warning("collector %s/%s failed: %s", collector, service, e)
-        results.append((collector, service, ok, time.perf_counter() - t0))
+        results.append((collector, service, ok, time.perf_counter() - t0, False))
         return out
 
-    def _app_task(self, svc: ServiceConfig) -> tuple[list, int | None]:
-        cfg = svc.application_metrics
-        fams = fetch(cfg)
-        ops = self.app[svc.name].transform(fams)
-        nfiles = multiproc_file_count(cfg.multiprocess_dir) if cfg.multiprocess_dir else None
-        return ops, nfiles
+    def _app_task(self, name: str) -> _AppResult:
+        """Runs in a worker thread and never raises; elapsed is the real fetch+transform time."""
+        t0 = time.monotonic()
+        cfg = self._app_services[name].application_metrics
+        try:
+            fams = fetch(cfg)
+            ops = self.app[name].transform(fams)
+            nfiles = multiproc_file_count(cfg.multiprocess_dir) if cfg.multiprocess_dir else None
+            return _AppResult(ops, nfiles, None, time.monotonic() - t0)
+        except Exception as e:
+            return _AppResult(None, None, str(e) or e.__class__.__name__, time.monotonic() - t0)
 
     def _refresh_inventory(self) -> None:
         osr = read_os_release(self.cfg.exporter.os_release_path)
@@ -130,23 +151,45 @@ class Exporter:
 
     # ------------------------------------------------------------- collect
 
+    def _start_app_fetches(self, results: list[Result]) -> dict[str, tuple[cf.Future, float]]:
+        started: dict[str, tuple[cf.Future, float]] = {}
+        for name in self.app:
+            prev = self._app_inflight.get(name)
+            if prev is not None and not prev.done():
+                # A previous fetch is still running (a multiprocess read cannot be interrupted).
+                # Do not queue another one behind it; report the failure and wait for it to finish.
+                log.warning("application_metrics/%s: previous fetch still running, skipping this scrape", name)
+                results.append(("application_metrics", name, False, 0.0, False))
+                continue
+            fut = self.pool.submit(self._app_task, name)
+            self._app_inflight[name] = fut
+            started[name] = (fut, time.monotonic())
+        return started
+
     def collect(self) -> MetricSet:
         ms = MetricSet()
-        results: list[tuple[str, str, bool, float]] = []
+        results: list[Result] = []
         start = time.monotonic()
         deadline = start + self.cfg.exporter.collection_deadline_seconds
 
-        futures = {name: self.pool.submit(self._app_task, next(s for s in self.cfg.services if s.name == name))
-                   for name in self.app}
+        fetches = self._start_app_fetches(results)
 
         self._run(results, "cpu", "", lambda: self.host.cpu(ms))
+        self._run(results, "load", "", lambda: self.host.load(ms))
         self._run(results, "memory", "", lambda: self.host.memory(ms))
         self._run(results, "disk", "", lambda: self.host.disk(ms))
+        self._run(results, "filesystem", "", lambda: self.host.filesystem(ms))
         self._run(results, "network", "", lambda: self.host.network(ms))
 
         if time.monotonic() >= self._inventory_due:
             self._inventory_due = time.monotonic() + self.cfg.exporter.inventory_refresh_seconds
-            self._run(results, "inventory", "", self._refresh_inventory)
+            fresh: list[Result] = []
+            self._run(fresh, "inventory", "", self._refresh_inventory)
+            self._inventory_status = (fresh[0][2], fresh[0][3])
+            results.append(fresh[0])
+        elif self._inventory_status is not None:
+            # Re-report the last refresh every scrape so the series never goes stale between refreshes.
+            results.append(("inventory", "", self._inventory_status[0], self._inventory_status[1], True))
         if self._host_info is not None:
             ms.gauge("pxa_host_info", "Host OS information.", self._host_info, 1)
         for s in self.cfg.services:
@@ -161,41 +204,43 @@ class Exporter:
         if need_procs:
             procs = self._run(results, "process_table", "", self.fs.scan_processes) or ProcessTable(ok=False, error="scan failed")
             if not procs.ok:
-                results[-1] = (*results[-1][:2], False, results[-1][3])
+                results[-1] = (*results[-1][:2], False, results[-1][3], False)
         if need_tcp:
             listeners = self._run(results, "tcp_table", "", self.fs.read_listeners) or ListenTable(ok=False, error="read failed")
             if not listeners.ok:
-                results[-1] = (*results[-1][:2], False, results[-1][3])
+                results[-1] = (*results[-1][:2], False, results[-1][3], False)
 
         for name, checker in self.checkers.items():
             t0 = time.perf_counter()
             ev = checker.evaluate(ms, procs, listeners, self.vis)
             self.last_evaluations[name] = ev
             results.append(("service_checks", name, all(r is not None for r in ev.checks.values()),
-                            time.perf_counter() - t0))
+                            time.perf_counter() - t0, False))
 
         for name, w in self.log_workers.items():
             t0 = time.perf_counter()
             w.emit(ms)
             ok, _ = w.healthy()
-            results.append(("access_log", name, ok, time.perf_counter() - t0))
+            results.append(("access_log", name, ok, time.perf_counter() - t0, False))
 
-        for name, fut in futures.items():
-            t0 = time.perf_counter()
-            ok = False
+        for name, (fut, submitted) in fetches.items():
+            ok, dur = False, 0.0
             try:
-                ops, nfiles = fut.result(timeout=max(0.0, deadline - time.monotonic()))
-                apply_ops(ms, ops)
-                if nfiles is not None:
-                    ms.gauge("pxa_application_multiproc_files", "prometheus_client multiprocess db files.",
-                             {"service": name}, nfiles)
-                ok = True
+                res: _AppResult = fut.result(timeout=max(0.0, deadline - time.monotonic()))
+                dur = res.elapsed
+                if res.error is None:
+                    apply_ops(ms, res.ops)
+                    if res.nfiles is not None:
+                        ms.gauge("pxa_application_multiproc_files", "prometheus_client multiprocess db files.",
+                                 {"service": name}, res.nfiles)
+                    ok = True
+                else:
+                    log.warning("application_metrics/%s failed: %s", name, res.error)
             except cf.TimeoutError:
-                fut.cancel()
+                # The thread keeps running; _start_app_fetches will not stack another fetch behind it.
+                dur = time.monotonic() - submitted
                 log.warning("application_metrics/%s: exceeded collection deadline", name)
-            except Exception as e:
-                log.warning("application_metrics/%s failed: %s", name, e)
-            results.append(("application_metrics", name, ok, time.perf_counter() - t0))
+            results.append(("application_metrics", name, ok, dur, False))
 
         for s in self.cfg.services:
             feats = {
@@ -212,9 +257,9 @@ class Exporter:
                     ms.gauge("pxa_service_feature_enabled", "Configured features.", {"service": s.name, "feature": feat}, 1)
 
         now = time.time()
-        for collector, service, ok, dur in results:
+        for collector, service, ok, dur, cached in results:
             lbl = {"collector": collector, "service": service}
-            if ok:
+            if ok and not cached:
                 self._last_success[(collector, service)] = now
             ms.gauge("pxa_collector_success", "1 if the collector succeeded in this scrape.", lbl, 1 if ok else 0)
             ms.gauge("pxa_collector_duration_seconds", "Collector duration.", lbl, dur)
@@ -261,12 +306,15 @@ class Exporter:
     def diagnose(self) -> dict[str, Any]:
         self.collect()
         out: dict[str, Any] = {
+            "version": __version__,
             "user": self.vis.euid,
+            "listen_address": self.listen_address,
             "cpu_affinity": self.affinity_cpu,
             "proc_hidepid": self.vis.hidepid,
             "proc_subset_pid": self.vis.subset_pid,
             "disks": self.host.disks,
             "network_interfaces": self.host.nics,
+            "filesystems": self.host.filesystem_mounts,
             "services": {},
         }
         for s in self.cfg.services:

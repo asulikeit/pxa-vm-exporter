@@ -58,6 +58,16 @@ journalctl --user -u pxa-vm-exporter -f
 - **Uvicorn**: 기동 전에 `PROMETHEUS_MULTIPROC_DIR`을 서비스 전용 디렉터리로 지정하고, exporter 계정에 읽기 권한(그룹 또는 ACL)을 줍니다. 전체 인스턴스 중지 후 재기동할 때만 디렉터리를 비웁니다.
 - 앱이 계약 지표(`pxa_http_*`, `pxa_dependency_*`)를 직접 노출하면 그대로 전달합니다. `service` 라벨은 설정의 서비스명으로 덮어쓰고 `layer`는 `app`으로 고정합니다.
 
+## 0.2.0 변경 요약
+
+자세한 내용은 `CHANGELOG.md`. 주요 사용법:
+
+- 파일시스템/inode/load/부팅 시각이 기본 수집됩니다. `host.filesystems`로 대상·fstype·제외 경로·마운트 타임아웃을 조정합니다.
+- 그룹 전체가 같은 설정을 쓰려면 `exporter.listen_interface: ens192` 또는 `listen_address: "${PXA_LISTEN:-0.0.0.0}"`를 사용합니다(`${VAR}` 확장은 listen 항목에만 적용).
+- Uvicorn 다중 워커 앱은 `multiprocess_dir` 대신, 앱이 loopback(127.0.0.1)에서만 `/metrics`를 노출하고 `application_metrics.url`로 읽는 방식을 권장합니다.
+- 방화벽은 Pod CIDR이 아니라 Prometheus가 나가는 **노드의 egress IP**를 허용해야 합니다.
+- 대시보드: `deploy/grafana/gen_dashboard.py`가 개요(`pxa-vm-overview`)와 그룹 상세(`pxa-vm-group`) 대시보드를 생성합니다.
+
 ## 테스트
 
 ```bash

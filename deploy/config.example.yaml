@@ -3,7 +3,9 @@
 # 적용 전 `pxa-vm-exporter --config <파일> --check-config`로 판정 결과와 권한을 확인한다.
 
 exporter:
-  listen_address: "10.20.1.11"     # VM 관리 IP
+  # 둘 중 하나만 지정한다. 그룹 전체가 같은 설정 파일을 쓰려면 listen_interface 또는 ${VAR}를 쓴다.
+  listen_address: "10.20.1.11"     # VM 관리 IP 직접 지정 (예: "${PXA_LISTEN:-0.0.0.0}"도 가능)
+  # listen_interface: ens192       # 이 NIC의 IPv4 주소로 바인드
   listen_port: 19100
   cpu_affinity: last_allowed       # first_allowed | last_allowed | <CPU 번호> | none
   collection_deadline_seconds: 3
@@ -13,6 +15,12 @@ exporter:
 host:
   disk_devices: ["sda", "sdb"]     # 비우면 /sys/block의 물리 디스크 자동 선택
   network_interfaces: ["ens192"]   # 비우면 물리 NIC·bond 자동 선택(slave 제외)
+  filesystems:                     # 용량·inode·읽기전용 (0.2.0)
+    enabled: true
+    # mountpoints: ["/", "/app"]   # 비우면 /proc/self/mounts에서 로컬 fstype만 자동 선택(장치 중복 제거)
+    # fstypes: [ext4, xfs]
+    exclude_mountpoints: ["/boot/efi"]
+    mount_timeout_seconds: 1.0     # 응답 없는 마운트(NFS 등)는 이 시간 후 건너뜀
 
 services:
   - name: web-front

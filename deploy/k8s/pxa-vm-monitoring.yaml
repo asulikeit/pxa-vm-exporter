@@ -42,40 +42,65 @@ spec:
           for: 2m
           labels: {severity: critical}
           annotations:
-            summary: "{{ $labels.vm }}: exporter에 접근할 수 없음"
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}: exporter에 접근할 수 없음"
         - alert: PxaServiceDown
           expr: pxa_service_state{state="down"} == 1
           for: 1m
           labels: {severity: critical}
           annotations:
-            summary: "{{ $labels.vm }}/{{ $labels.service }}: 서비스 중단"
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: 서비스 중단"
         - alert: PxaServiceUnknown
           expr: pxa_service_state{state="unknown"} == 1
           for: 2m
           labels: {severity: warning}
           annotations:
-            summary: "{{ $labels.vm }}/{{ $labels.service }}: 상태 판정 불가(권한·판독 오류)"
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: 상태 판정 불가(권한·판독 오류)"
         - alert: PxaCollectorFailing
           expr: pxa_collector_success == 0
           for: 5m
           labels: {severity: warning}
           annotations:
-            summary: "{{ $labels.vm }}: 수집기 {{ $labels.collector }} {{ $labels.service }} 실패"
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}: 수집기 {{ $labels.collector }} {{ $labels.service }} 실패"
         - alert: PxaLogLagHigh
           expr: pxa_log_lag_bytes > 50e6
           for: 5m
           labels: {severity: warning}
           annotations:
-            summary: "{{ $labels.vm }}/{{ $labels.service }}: 로그 적체 50MB 초과"
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: 로그 적체 50MB 초과"
         - alert: PxaMultiprocFilesHigh
           expr: pxa_application_multiproc_files > 500   # 임계값은 worker 수와 교체 주기에 맞춰 조정
           for: 10m
           labels: {severity: warning}
           annotations:
-            summary: "{{ $labels.vm }}/{{ $labels.service }}: multiprocess db 파일 누적"
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: multiprocess db 파일 누적"
         - alert: PxaExporterCpuHigh
           expr: rate(process_cpu_seconds_total{job="pxa-vm"}[5m]) > 0.8
           for: 10m
           labels: {severity: warning}
           annotations:
-            summary: "{{ $labels.vm }}: exporter CPU가 1코어 한도에 근접"
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}: exporter CPU가 1코어 한도에 근접"
+        - alert: PxaFilesystemAlmostFull
+          expr: |
+            100 * (pxa_filesystem_size_bytes - pxa_filesystem_free_bytes)
+              / ((pxa_filesystem_size_bytes - pxa_filesystem_free_bytes) + pxa_filesystem_avail_bytes) > 90
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}: {{ $labels.mountpoint }} 사용률 90% 초과"
+        - alert: PxaInodesAlmostFull
+          expr: 100 * (1 - pxa_filesystem_files_free / pxa_filesystem_files) > 90
+          for: 10m
+          labels: {severity: warning}
+          annotations:
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}: {{ $labels.mountpoint }} inode 사용률 90% 초과"
+        - alert: PxaFilesystemReadonly
+          expr: pxa_filesystem_readonly == 1
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}: {{ $labels.mountpoint }} 읽기 전용으로 전환됨"
+        - alert: PxaVmRebooted
+          expr: (time() - pxa_host_boot_time_seconds) < 600
+          labels: {severity: info}
+          annotations:
+            summary: "[{{ $labels.group }}] {{ $labels.vm }}: 최근 10분 내 재부팅"
