@@ -1,8 +1,11 @@
 # pxa-vm-exporter 모니터링 (namespace: monitoring)
-# 전제: Prometheus Operator 0.65 이상(ScrapeConfig CRD 설치됨).
-# 대상 Prometheus: k8s-monitoring-kube-promet-prometheus (chart kube-prometheus-stack 76.4.1, v3.5.0)
-#   scrapeConfigSelector: {release: k8s-monitoring}  -> ScrapeConfig에 이 라벨 필수
-#   ruleSelector: {}, 각 *NamespaceSelector: {}       -> PrometheusRule은 라벨 불필요, 모든 namespace 허용
+# 대상 Prometheus: k8s-monitoring-kube-promet-prometheus (chart kube-prometheus-stack-76.4.1, Prometheus v3.5.0)
+#   - spec.scrapeInterval: 30s / spec.evaluationInterval: 30s
+#   - spec.retention: 90d (PVC 50Gi nfs-retain, limits: 2 CPU / 2Gi Mem)
+#   - spec.scrapeConfigSelector: {matchLabels: {release: k8s-monitoring}} -> ScrapeConfig에 이 라벨 필수
+#   - spec.ruleSelector: {}, 각 *NamespaceSelector: {}
+#   - ScrapeConfig.spec.jobName 사용 전제: Prometheus Operator v0.80+ (chart 76.4.1에 포함)
+# 설계 방침: Prometheus는 원시(raw) 메트릭 수집과 경보(Alert) 평가만 담당하고, 그룹 요약·가공은 Grafana에서 수행한다.
 # 적용: kubectl apply -f pxa-vm-monitoring.yaml
 # 확인: kubectl -n monitoring get scrapeconfig,prometheusrule
 ---
@@ -17,7 +20,7 @@ spec:
   jobName: pxa-vm
   metricsPath: /metrics
   scheme: HTTP
-  scrapeInterval: 15s
+  scrapeInterval: 30s         # Prometheus 전역 scrapeInterval(30s) 및 90d/50Gi 보관 용량에 맞춤
   scrapeTimeout: 5s
   staticConfigs:
     # VM마다 한 항목. 수백 대이면 deploy/grafana/gen_scrapeconfig.py로 CSV에서 생성한다.
@@ -32,106 +35,11 @@ kind: PrometheusRule
 metadata:
   name: pxa-vm
   namespace: monitoring
-  # Prometheus.spec.ruleSelector가 {}라서 모든 PrometheusRule을 읽는다. release 라벨 불필요.
+  labels:
+    release: k8s-monitoring   # ruleSelector는 {}이나 Helm 릴리스 관례 및 향후 셀렉터 제한에 대비해 부여
 spec:
   groups:
-    - name: pxa-vm.recording
-      interval: 15s
-      rules:
-        - record: pxa:vm:cpu_usage_pct5m
-          expr: |
-            clamp(
-              100 * (
-                1 - sum by (job, env, group, vm) (rate(pxa_host_cpu_seconds_total{job="pxa-vm", mode="idle"}[5m]))
-                  / (max by (job, env, group, vm) (pxa_host_logical_cpus{job="pxa-vm"}) > 0)
-              ),
-              0, 100
-            )
-        - record: pxa:vm:mem_usage_pct
-          expr: |
-            clamp(
-              100 * (
-                1 - max by (job, env, group, vm) (pxa_host_memory_available_bytes{job="pxa-vm"})
-                  / (max by (job, env, group, vm) (pxa_host_memory_total_bytes{job="pxa-vm"}) > 0)
-              ),
-              0, 100
-            )
-        - record: pxa:vm:fs_max_usage_pct
-          expr: |
-            max by (job, env, group, vm) (
-              100 * (pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"})
-                / (
-                  ((pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"})
-                    + pxa_filesystem_avail_bytes{job="pxa-vm"}) > 0
-                )
-            )
-        - record: pxa:vm:inode_max_usage_pct
-          expr: |
-            max by (job, env, group, vm) (
-              100 * (1 - pxa_filesystem_files_free{job="pxa-vm"} / (pxa_filesystem_files{job="pxa-vm"} > 0))
-            )
-        - record: pxa:vm:load_per_cpu
-          expr: |
-            max by (job, env, group, vm) (
-              pxa_host_load1{job="pxa-vm"} / (pxa_host_logical_cpus{job="pxa-vm"} > 0)
-            )
-        - record: pxa:service:http_rps5m
-          expr: |
-            sum by (job, env, group, vm, service, layer) (
-              rate(pxa_http_requests_total{job="pxa-vm"}[5m])
-            )
-        - record: pxa:service:http_5xx_pct5m
-          expr: |
-            (
-              100 * (
-                sum by (job, env, group, vm, service, layer) (rate(pxa_http_requests_total{job="pxa-vm", status_class="5xx"}[5m]))
-                or 0 * pxa:service:http_rps5m{job="pxa-vm"}
-              )
-              / (pxa:service:http_rps5m{job="pxa-vm"} > 0)
-            )
-            or 0 * pxa:service:http_rps5m{job="pxa-vm"}
-        - record: pxa:service:http_p95_seconds5m
-          expr: |
-            histogram_quantile(0.95,
-              sum by (job, env, group, vm, service, layer, le) (
-                rate(pxa_http_request_duration_seconds_bucket{job="pxa-vm"}[5m])
-              )
-            ) >= 0
-        # 그룹 신호등 상태: 주의 임계값(디스크 80%)은 알림(90%)보다 낮게 둔 의도적 차이다.
-        # (3=장애, 2=관측불가/권한·수집실패, 1=자원·지연 주의, 0=정상)
-        - record: pxa:group:status
-          expr: |
-            (
-              (
-                count by (job, env, group) (up{job="pxa-vm"} == 0)
-                or count by (job, env, group) (pxa_service_state{job="pxa-vm", state="down"} == 1)
-                or count by (job, env, group) (pxa_filesystem_readonly{job="pxa-vm"} == 1)
-              ) * 0 + 3
-            )
-            or
-            (
-              (
-                count by (job, env, group) (pxa_service_state{job="pxa-vm", state="unknown"} == 1)
-                or count by (job, env, group) (pxa_collector_success{job="pxa-vm"} == 0)
-              ) * 0 + 2
-            )
-            or
-            (
-              (
-                count by (job, env, group) (pxa:vm:cpu_usage_pct5m{job="pxa-vm"} >= 70)
-                or count by (job, env, group) (pxa:vm:mem_usage_pct{job="pxa-vm"} >= 80)
-                or count by (job, env, group) (pxa:vm:fs_max_usage_pct{job="pxa-vm"} >= 80)
-                or count by (job, env, group) (pxa:vm:inode_max_usage_pct{job="pxa-vm"} >= 90)
-                or count by (job, env, group) (pxa:service:http_5xx_pct5m{job="pxa-vm"} >= 1 and pxa:service:http_rps5m{job="pxa-vm"} >= 0.1)   # 초당 0.1건 미만은 제외
-                or count by (job, env, group) (pxa:service:http_p95_seconds5m{job="pxa-vm"} >= 1)
-                or count by (job, env, group) (pxa_log_lag_bytes{job="pxa-vm"} > 50e6)
-                or count by (job, env, group) (pxa_application_multiproc_files{job="pxa-vm"} > 500)
-              ) * 0 + 1
-            )
-            or
-            (
-              count by (job, env, group) (up{job="pxa-vm"}) * 0
-            )
+    # interval 생략 -> Prometheus.spec.evaluationInterval(30s)을 그대로 따른다.
     - name: pxa-vm
       rules:
         - alert: PxaExporterDown
@@ -179,7 +87,7 @@ spec:
         - alert: PxaFilesystemAlmostFull
           expr: |
             100 * (pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"})
-              / ((pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"}) + pxa_filesystem_avail_bytes{job="pxa-vm"}) > 90
+              / (((pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"}) + pxa_filesystem_avail_bytes{job="pxa-vm"}) > 0) > 90
           for: 10m
           labels: {severity: warning}
           annotations:
