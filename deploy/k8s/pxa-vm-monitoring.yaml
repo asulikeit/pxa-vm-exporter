@@ -35,6 +35,103 @@ metadata:
   # Prometheus.spec.ruleSelector가 {}라서 모든 PrometheusRule을 읽는다. release 라벨 불필요.
 spec:
   groups:
+    - name: pxa-vm.recording
+      interval: 15s
+      rules:
+        - record: pxa:vm:cpu_usage_pct5m
+          expr: |
+            clamp(
+              100 * (
+                1 - sum by (job, env, group, vm) (rate(pxa_host_cpu_seconds_total{job="pxa-vm", mode="idle"}[5m]))
+                  / (max by (job, env, group, vm) (pxa_host_logical_cpus{job="pxa-vm"}) > 0)
+              ),
+              0, 100
+            )
+        - record: pxa:vm:mem_usage_pct
+          expr: |
+            clamp(
+              100 * (
+                1 - max by (job, env, group, vm) (pxa_host_memory_available_bytes{job="pxa-vm"})
+                  / (max by (job, env, group, vm) (pxa_host_memory_total_bytes{job="pxa-vm"}) > 0)
+              ),
+              0, 100
+            )
+        - record: pxa:vm:fs_max_usage_pct
+          expr: |
+            max by (job, env, group, vm) (
+              100 * (pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"})
+                / (
+                  ((pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"})
+                    + pxa_filesystem_avail_bytes{job="pxa-vm"}) > 0
+                )
+            )
+        - record: pxa:vm:inode_max_usage_pct
+          expr: |
+            max by (job, env, group, vm) (
+              100 * (1 - pxa_filesystem_files_free{job="pxa-vm"} / (pxa_filesystem_files{job="pxa-vm"} > 0))
+            )
+        - record: pxa:vm:load_per_cpu
+          expr: |
+            max by (job, env, group, vm) (
+              pxa_host_load1{job="pxa-vm"} / (pxa_host_logical_cpus{job="pxa-vm"} > 0)
+            )
+        - record: pxa:service:http_rps5m
+          expr: |
+            sum by (job, env, group, vm, service, layer) (
+              rate(pxa_http_requests_total{job="pxa-vm"}[5m])
+            )
+        - record: pxa:service:http_5xx_pct5m
+          expr: |
+            (
+              100 * (
+                sum by (job, env, group, vm, service, layer) (rate(pxa_http_requests_total{job="pxa-vm", status_class="5xx"}[5m]))
+                or 0 * pxa:service:http_rps5m{job="pxa-vm"}
+              )
+              / (pxa:service:http_rps5m{job="pxa-vm"} > 0)
+            )
+            or 0 * pxa:service:http_rps5m{job="pxa-vm"}
+        - record: pxa:service:http_p95_seconds5m
+          expr: |
+            histogram_quantile(0.95,
+              sum by (job, env, group, vm, service, layer, le) (
+                rate(pxa_http_request_duration_seconds_bucket{job="pxa-vm"}[5m])
+              )
+            ) >= 0
+        # 그룹 신호등 상태: 주의 임계값(디스크 80%)은 알림(90%)보다 낮게 둔 의도적 차이다.
+        # (3=장애, 2=관측불가/권한·수집실패, 1=자원·지연 주의, 0=정상)
+        - record: pxa:group:status
+          expr: |
+            (
+              (
+                count by (job, env, group) (up{job="pxa-vm"} == 0)
+                or count by (job, env, group) (pxa_service_state{job="pxa-vm", state="down"} == 1)
+                or count by (job, env, group) (pxa_filesystem_readonly{job="pxa-vm"} == 1)
+              ) * 0 + 3
+            )
+            or
+            (
+              (
+                count by (job, env, group) (pxa_service_state{job="pxa-vm", state="unknown"} == 1)
+                or count by (job, env, group) (pxa_collector_success{job="pxa-vm"} == 0)
+              ) * 0 + 2
+            )
+            or
+            (
+              (
+                count by (job, env, group) (pxa:vm:cpu_usage_pct5m{job="pxa-vm"} >= 70)
+                or count by (job, env, group) (pxa:vm:mem_usage_pct{job="pxa-vm"} >= 80)
+                or count by (job, env, group) (pxa:vm:fs_max_usage_pct{job="pxa-vm"} >= 80)
+                or count by (job, env, group) (pxa:vm:inode_max_usage_pct{job="pxa-vm"} >= 90)
+                or count by (job, env, group) (pxa:service:http_5xx_pct5m{job="pxa-vm"} >= 1 and pxa:service:http_rps5m{job="pxa-vm"} >= 0.1)   # 초당 0.1건 미만은 제외
+                or count by (job, env, group) (pxa:service:http_p95_seconds5m{job="pxa-vm"} >= 1)
+                or count by (job, env, group) (pxa_log_lag_bytes{job="pxa-vm"} > 50e6)
+                or count by (job, env, group) (pxa_application_multiproc_files{job="pxa-vm"} > 500)
+              ) * 0 + 1
+            )
+            or
+            (
+              count by (job, env, group) (up{job="pxa-vm"}) * 0
+            )
     - name: pxa-vm
       rules:
         - alert: PxaExporterDown
@@ -44,31 +141,31 @@ spec:
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: exporter에 접근할 수 없음"
         - alert: PxaServiceDown
-          expr: pxa_service_state{state="down"} == 1
+          expr: pxa_service_state{job="pxa-vm", state="down"} == 1
           for: 1m
           labels: {severity: critical}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: 서비스 중단"
         - alert: PxaServiceUnknown
-          expr: pxa_service_state{state="unknown"} == 1
+          expr: pxa_service_state{job="pxa-vm", state="unknown"} == 1
           for: 2m
           labels: {severity: warning}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: 상태 판정 불가(권한·판독 오류)"
         - alert: PxaCollectorFailing
-          expr: pxa_collector_success == 0
+          expr: pxa_collector_success{job="pxa-vm"} == 0
           for: 5m
           labels: {severity: warning}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: 수집기 {{ $labels.collector }} {{ $labels.service }} 실패"
         - alert: PxaLogLagHigh
-          expr: pxa_log_lag_bytes > 50e6
+          expr: pxa_log_lag_bytes{job="pxa-vm"} > 50e6
           for: 5m
           labels: {severity: warning}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: 로그 적체 50MB 초과"
         - alert: PxaMultiprocFilesHigh
-          expr: pxa_application_multiproc_files > 500   # 임계값은 worker 수와 교체 주기에 맞춰 조정
+          expr: pxa_application_multiproc_files{job="pxa-vm"} > 500   # 임계값은 worker 수와 교체 주기에 맞춰 조정
           for: 10m
           labels: {severity: warning}
           annotations:
@@ -81,26 +178,26 @@ spec:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: exporter CPU가 1코어 한도에 근접"
         - alert: PxaFilesystemAlmostFull
           expr: |
-            100 * (pxa_filesystem_size_bytes - pxa_filesystem_free_bytes)
-              / ((pxa_filesystem_size_bytes - pxa_filesystem_free_bytes) + pxa_filesystem_avail_bytes) > 90
+            100 * (pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"})
+              / ((pxa_filesystem_size_bytes{job="pxa-vm"} - pxa_filesystem_free_bytes{job="pxa-vm"}) + pxa_filesystem_avail_bytes{job="pxa-vm"}) > 90
           for: 10m
           labels: {severity: warning}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: {{ $labels.mountpoint }} 사용률 90% 초과"
         - alert: PxaInodesAlmostFull
-          expr: 100 * (1 - pxa_filesystem_files_free / pxa_filesystem_files) > 90
+          expr: 100 * (1 - pxa_filesystem_files_free{job="pxa-vm"} / (pxa_filesystem_files{job="pxa-vm"} > 0)) > 90
           for: 10m
           labels: {severity: warning}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: {{ $labels.mountpoint }} inode 사용률 90% 초과"
         - alert: PxaFilesystemReadonly
-          expr: pxa_filesystem_readonly == 1
+          expr: pxa_filesystem_readonly{job="pxa-vm"} == 1
           for: 2m
           labels: {severity: critical}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: {{ $labels.mountpoint }} 읽기 전용으로 전환됨"
         - alert: PxaVmRebooted
-          expr: (time() - pxa_host_boot_time_seconds) < 600
+          expr: (time() - pxa_host_boot_time_seconds{job="pxa-vm"}) < 600
           labels: {severity: info}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: 최근 10분 내 재부팅"
