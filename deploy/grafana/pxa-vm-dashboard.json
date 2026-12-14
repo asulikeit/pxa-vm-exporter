@@ -138,20 +138,7 @@
   "annotations": {
     "list": []
   },
-  "links": [
-    {
-      "title": "그룹 상세 전용",
-      "type": "link",
-      "url": "/d/pxa-vm-group",
-      "keepTime": true,
-      "includeVars": true,
-      "asDropdown": false,
-      "targetBlank": false,
-      "icon": "external link",
-      "tags": [],
-      "tooltip": ""
-    }
-  ],
+  "links": [],
   "panels": [
     {
       "id": 1,
@@ -1015,12 +1002,8 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "이 대시보드에서 상세 보기",
+                    "title": "하단 상세를 이 그룹으로 전환",
                     "url": "/d/pxa-vm-overview?var-group=${__value.raw}&${ds:queryparam}&${env:queryparam}&${__url_time_range}"
-                  },
-                  {
-                    "title": "그룹 상세 전용 대시보드",
-                    "url": "/d/pxa-vm-group?var-group=${__value.raw}&${ds:queryparam}&${env:queryparam}&${__url_time_range}"
                   }
                 ]
               },
@@ -3926,5 +3909,6 @@
         }
       }
     }
-  ]
+  ],
+  "id": null
 }
