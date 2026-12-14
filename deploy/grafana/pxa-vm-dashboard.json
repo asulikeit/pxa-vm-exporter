@@ -931,27 +931,10 @@
           }
         },
         {
-          "id": "calculateField",
-          "options": {
-            "mode": "reduceRow",
-            "alias": "이상 합계",
-            "reduce": {
-              "reducer": "sum"
-            },
-            "replaceFields": false,
-            "include": [
-              "Value #B",
-              "Value #C",
-              "Value #D",
-              "Value #E"
-            ]
-          }
-        },
-        {
           "id": "filterFieldsByName",
           "options": {
             "include": {
-              "pattern": "^(group|Value #.*|이상 합계)$"
+              "pattern": "^(group|Value #.*)$"
             }
           }
         },
@@ -961,18 +944,17 @@
             "indexByName": {
               "group": 0,
               "Value #S": 1,
-              "이상 합계": 2,
+              "Value #C": 2,
               "Value #A": 3,
               "Value #B": 4,
-              "Value #C": 5,
-              "Value #D": 6,
-              "Value #E": 7,
-              "Value #F": 8,
-              "Value #G": 9,
-              "Value #H": 10,
-              "Value #I": 11,
-              "Value #J": 12,
-              "Value #K": 13
+              "Value #D": 5,
+              "Value #E": 6,
+              "Value #F": 7,
+              "Value #G": 8,
+              "Value #H": 9,
+              "Value #I": 10,
+              "Value #J": 11,
+              "Value #K": 12
             }
           }
         }
@@ -1080,55 +1062,6 @@
               {
                 "id": "custom.width",
                 "value": 85
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background",
-                  "mode": "basic"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "이상 합계"
-            },
-            "properties": [
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "red",
-                      "value": 1
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "custom.width",
-                "value": 80
-              },
-              {
-                "id": "noValue",
-                "value": "0"
-              },
-              {
-                "id": "decimals",
-                "value": 0
               },
               {
                 "id": "custom.cellOptions",
@@ -1827,7 +1760,7 @@
             "desc": true
           },
           {
-            "displayName": "이상 합계",
+            "displayName": "서비스 Down",
             "desc": true
           },
           {
