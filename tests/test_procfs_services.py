@@ -48,6 +48,7 @@ def test_memory_disk_network(fake, fs):
     hc.memory(ms); hc.disk(ms); hc.network(ms)
     s = samples_of(ms)
     assert s[("pxa_host_swap_used_bytes", ())] == 500000 * 1024
+    assert s[("pxa_host_swap_total_bytes", ())] > 0
     assert s[("pxa_disk_read_bytes_total", (("device", "sda"),))] == 2000 * 512
     assert s[("pxa_disk_io_time_seconds_total", (("device", "sda"),))] == 1.5
     assert s[("pxa_network_drops_total", (("device", "ens192"), ("direction", "transmit")))] == 4

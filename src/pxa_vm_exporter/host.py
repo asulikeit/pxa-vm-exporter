@@ -68,6 +68,7 @@ class HostCollectors:
         mi = self.fs.read_meminfo()
         ms.gauge("pxa_host_memory_total_bytes", "MemTotal.", {}, mi["MemTotal"])
         ms.gauge("pxa_host_memory_available_bytes", "MemAvailable.", {}, mi["MemAvailable"])
+        ms.gauge("pxa_host_swap_total_bytes", "SwapTotal (0 if no swap is configured).", {}, mi.get("SwapTotal", 0))
         ms.gauge("pxa_host_swap_used_bytes", "SwapTotal - SwapFree.", {},
                  max(0, mi.get("SwapTotal", 0) - mi.get("SwapFree", 0)))
 

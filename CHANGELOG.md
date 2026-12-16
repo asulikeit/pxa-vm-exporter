@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- 호스트: `pxa_host_swap_total_bytes` 추가(swap 사용률 계산용). 대시보드에 swap 사용률 패널과 VM 현황 열 추가.
+
 ## 0.2.0
 - 호스트: 파일시스템 용량·inode·읽기전용(`pxa_filesystem_*`), load average(`pxa_host_load1/5/15`), 부팅 시각(`pxa_host_boot_time_seconds`). 마운트별 타임아웃, 장치 중복 제거, 로컬 fstype만 자동 선택.
 - 디스크·NIC는 scrape마다 재탐색(핫애드 반영).
