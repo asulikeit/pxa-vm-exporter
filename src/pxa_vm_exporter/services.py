@@ -61,12 +61,21 @@ def _argv_ok(pc: ProcessCheck, p: ProcInfo) -> bool | None:
     return all(a in p.argv for a in pc.argv_contains_exact)
 
 
+def _name_matches(names: tuple[str, ...], p: ProcInfo) -> bool:
+    """argv[0] basename or comm. Programs such as redis-server rewrite their argv into one
+    space-separated title ("/app/redis/bin/redis-server 1.1.3.4:12345"), so the part before the
+    first space is also tried."""
+    exe = p.exe_name
+    cands = {exe, exe.split(" ", 1)[0], p.comm}
+    return any(c in names for c in cands if c)
+
+
 def _identity_ok(pc: ProcessCheck, p: ProcInfo) -> bool | None:
     if p.state in ("Z", "X") or p.is_kernel_thread:
         return False
     if pc.uid is not None and p.uid is not None and p.uid != pc.uid:
         return False
-    if pc.executable_basename and p.exe_name not in pc.executable_basename:
+    if pc.executable_basename and not _name_matches(pc.executable_basename, p):
         return False
     return _argv_ok(pc, p)
 

@@ -417,3 +417,20 @@ def test_filesystem_config_validation():
         parse_config({"host": {"filesystems": {"mountpoints": ["data"]}}})
     with pytest.raises(ConfigError, match="unknown keys"):
         parse_config({"host": {"filesystems": {"bogus": 1}}})
+
+
+def test_rewritten_proc_title_matches(fake, tmp_path):
+    """redis-server rewrites argv to a single title string; match by its first word or comm."""
+    from pxa_vm_exporter.config import parse_config
+    from pxa_vm_exporter.collector import Exporter
+    from conftest import parse_exposition, sample
+    fake.add_proc(800, "redis-server", ["/app/redis/bin/redis-server 1.1.3.4:12345"])
+    fake.add_proc(801, "redis-server", ["/app/redis/bin/redis-server 1.1.3.4:12346"])
+    osr = tmp_path / "os-release"; osr.write_text('ID="rhel"\n')
+    cfg = parse_config({"exporter": {"procfs_root": str(fake.proc), "sysfs_root": str(fake.sys),
+                                     "os_release_path": str(osr), "cpu_affinity": "none"},
+                        "host": {"filesystems": {"enabled": False}},
+                        "services": [{"name": "redis", "kind": "generic",
+                                      "checks": {"process": {"executable_basename": "redis-server", "min_count": 2}}}]})
+    s = parse_exposition(Exporter(cfg).render().decode())
+    assert sample(s, "pxa_service_state", service="redis", state="up") == 1

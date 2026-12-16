@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.2
+- 프로세스 판정: argv를 한 줄 제목으로 바꾸는 프로그램(redis-server 등)도 `executable_basename`으로 일치하도록 첫 단어와 comm도 비교.
+
 ## 0.2.1
 - 호스트: `pxa_host_swap_total_bytes` 추가(swap 사용률 계산용). 대시보드에 swap 사용률 패널과 VM 현황 열 추가.
 
