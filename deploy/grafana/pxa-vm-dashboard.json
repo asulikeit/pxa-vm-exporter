@@ -748,7 +748,7 @@
           "links": [
             {
               "title": "하단 상세를 이 그룹으로 전환 (${__field.labels.group})",
-              "url": "/d/pxa-vm-overview?var-group=${__field.labels.group}&var-ds=${ds}&var-env=${env}&${__url_time_range}"
+              "url": "/d/pxa-vm-overview?var-group=${__field.labels.group}&var-vm=$__all&${__url_time_range}"
             }
           ],
           "color": {
@@ -985,7 +985,7 @@
                 "value": [
                   {
                     "title": "하단 상세를 이 그룹으로 전환",
-                    "url": "/d/pxa-vm-overview?var-group=${__value.raw}&var-ds=${ds}&var-env=${env}&${__url_time_range}"
+                    "url": "/d/pxa-vm-overview?var-group=${__value.raw}&var-vm=$__all&${__url_time_range}"
                   }
                 ]
               },
