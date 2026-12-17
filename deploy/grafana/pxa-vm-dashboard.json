@@ -164,7 +164,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
+        "w": 4,
         "x": 0,
         "y": 1
       },
@@ -224,7 +224,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 3,
+        "x": 4,
         "y": 1
       },
       "targets": [
@@ -279,7 +279,7 @@
       "id": 4,
       "type": "stat",
       "title": "서비스 Down",
-      "description": "중단이 확정된 서비스 수",
+      "description": "중단된 서비스 수. HA 쌍(ha_pair 라벨)은 active·standby 모두 중단된 경우만 센다",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -287,7 +287,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 6,
+        "x": 7,
         "y": 1
       },
       "targets": [
@@ -296,7 +296,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "sum(pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"down\"}) or vector(0)",
+          "expr": "(sum(pxa_service_state{state=\"down\", ha_pair=\"\", job=\"pxa-vm\", env=~\"$env\"}) or vector(0)) + (count((max by (group, ha_pair, service) (pxa_service_state{state=\"up\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\"}) == 0)) or vector(0))",
           "refId": "A",
           "instant": true,
           "range": false
@@ -350,7 +350,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 9,
+        "x": 10,
         "y": 1
       },
       "targets": [
@@ -360,69 +360,6 @@
             "uid": "${ds}"
           },
           "expr": "sum(pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"unknown\"}) or vector(0)",
-          "refId": "A",
-          "instant": true,
-          "range": false
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "purple",
-                "value": 1
-              }
-            ]
-          },
-          "noValue": "0",
-          "color": {
-            "mode": "thresholds"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "수집기 실패",
-      "description": "실패한 수집기(수집기×서비스) 수",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 3,
-        "x": 12,
-        "y": 1
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "sum(1 - pxa_collector_success{job=\"pxa-vm\", env=~\"$env\"}) or vector(0)",
           "refId": "A",
           "instant": true,
           "range": false
@@ -475,8 +412,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 15,
+        "w": 4,
+        "x": 13,
         "y": 1
       },
       "targets": [
@@ -538,8 +475,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 18,
+        "w": 4,
+        "x": 17,
         "y": 1
       },
       "targets": [
@@ -670,13 +607,13 @@
       "id": 11,
       "type": "stat",
       "title": "그룹별 신호등 (클릭 시 하단 상세 그룹 전환)",
-      "description": "원시 메트릭 실시간 집계 등급(장애: exporter 접근불가·서비스 Down·RO 파일시스템 / 관측불가: 일반계정 권한·수집기 실패 / 주의: CPU·메모리·디스크·5xx·p95·로그적체 임계 초과 / 정상). 타일을 클릭하면 하단 상세 섹션이 해당 그룹으로 전환된다.",
+      "description": "그룹 상태(이상: exporter 접근불가·서비스 중단·읽기전용 파일시스템 / 관측불가: 상태 판정 불가 / 확인: CPU·메모리·디스크·inode·5xx·p95·로그적체 임계 초과 / 정상). HA 쌍은 양쪽 모두 중단일 때만 이상. 타일 수에 따라 화면 폭에 맞춰 자동으로 여러 줄로 배치된다. 타일을 누르면 하단 상세가 그 그룹으로 바뀐다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 7,
+        "h": 12,
         "w": 24,
         "x": 0,
         "y": 6
@@ -687,7 +624,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "((count by (group) (up{job=\"pxa-vm\", env=~\"$env\"} == 0) or count by (group) (pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"down\"} == 1) or count by (group) (pxa_filesystem_readonly{job=\"pxa-vm\", env=~\"$env\"} == 1)) * 0 + 3) or ((count by (group) (pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"unknown\"} == 1) or count by (group) (pxa_collector_success{job=\"pxa-vm\", env=~\"$env\"} == 0)) * 0 + 2) or ((count by (group) ((clamp(100 * (1 - sum by (group, vm) (rate(pxa_host_cpu_seconds_total{mode=\"idle\", job=\"pxa-vm\", env=~\"$env\"}[5m])) / (max by (group, vm) (pxa_host_logical_cpus{job=\"pxa-vm\", env=~\"$env\"}) > 0)), 0, 100)) >= 70) or count by (group) ((clamp(100 * (1 - pxa_host_memory_available_bytes{job=\"pxa-vm\", env=~\"$env\"} / (pxa_host_memory_total_bytes{job=\"pxa-vm\", env=~\"$env\"} > 0)), 0, 100)) >= 80) or count by (group) ((100 * (pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) / (((pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) + pxa_filesystem_avail_bytes{job=\"pxa-vm\", env=~\"$env\"}) > 0)) >= 80) or count by (group) ((100 * (1 - pxa_filesystem_files_free{job=\"pxa-vm\", env=~\"$env\"} / (pxa_filesystem_files{job=\"pxa-vm\", env=~\"$env\"} > 0))) >= 90) or count by (group) ((((100 * (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{status_class=\"5xx\", job=\"pxa-vm\", env=~\"$env\"}[5m])) or 0 * sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m]))) / (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) > 0)) or 0 * sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])))) >= 1 and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (((histogram_quantile(0.95, sum by (group, vm, service, layer, le) (rate(pxa_http_request_duration_seconds_bucket{job=\"pxa-vm\", env=~\"$env\"}[5m]))) >= 0)) >= 1 and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (pxa_log_lag_bytes{job=\"pxa-vm\", env=~\"$env\"} > 50e6) or count by (group) (pxa_application_multiproc_files{job=\"pxa-vm\", env=~\"$env\"} > 500)) * 0 + 1) or (count by (group) (up{job=\"pxa-vm\", env=~\"$env\"}) * 0)",
+          "expr": "((count by (group) (up{job=\"pxa-vm\", env=~\"$env\"} == 0) or count by (group) (pxa_service_state{state=\"down\", ha_pair=\"\", job=\"pxa-vm\", env=~\"$env\"} == 1) or count by (group) (max by (group, ha_pair, service) (pxa_service_state{state=\"up\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\"}) == 0) or count by (group) (pxa_filesystem_readonly{job=\"pxa-vm\", env=~\"$env\"} == 1)) * 0 + 3) or ((count by (group) (pxa_service_state{state=\"unknown\", job=\"pxa-vm\", env=~\"$env\"} == 1)) * 0 + 2) or ((count by (group) ((clamp(100 * (1 - sum by (group, vm) (rate(pxa_host_cpu_seconds_total{mode=\"idle\", job=\"pxa-vm\", env=~\"$env\"}[5m])) / (max by (group, vm) (pxa_host_logical_cpus{job=\"pxa-vm\", env=~\"$env\"}) > 0)), 0, 100)) >= 70) or count by (group) ((clamp(100 * (1 - pxa_host_memory_available_bytes{job=\"pxa-vm\", env=~\"$env\"} / (pxa_host_memory_total_bytes{job=\"pxa-vm\", env=~\"$env\"} > 0)), 0, 100)) >= 80) or count by (group) ((100 * (pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) / (((pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) + pxa_filesystem_avail_bytes{job=\"pxa-vm\", env=~\"$env\"}) > 0)) >= 80) or count by (group) ((100 * (1 - pxa_filesystem_files_free{job=\"pxa-vm\", env=~\"$env\"} / (pxa_filesystem_files{job=\"pxa-vm\", env=~\"$env\"} > 0))) >= 90) or count by (group) (((100 * (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{status_class=\"5xx\", job=\"pxa-vm\", env=~\"$env\"}[5m])) or 0 * sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m]))) / (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) > 0)) >= 1) and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (((histogram_quantile(0.95, sum by (group, vm, service, layer, le) (rate(pxa_http_request_duration_seconds_bucket{job=\"pxa-vm\", env=~\"$env\"}[5m]))) >= 0) >= 1) and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (pxa_log_lag_bytes{job=\"pxa-vm\", env=~\"$env\"} > 50e6) or count by (group) (pxa_application_multiproc_files{job=\"pxa-vm\", env=~\"$env\"} > 500)) * 0 + 1) or (count by (group) (up{job=\"pxa-vm\", env=~\"$env\"}) * 0)",
           "refId": "A",
           "legendFormat": "{{group}}",
           "instant": true,
@@ -728,7 +665,7 @@
                   "index": 0
                 },
                 "1": {
-                  "text": "주의",
+                  "text": "확인",
                   "color": "orange",
                   "index": 1
                 },
@@ -738,7 +675,7 @@
                   "index": 2
                 },
                 "3": {
-                  "text": "장애",
+                  "text": "이상",
                   "color": "red",
                   "index": 3
                 }
@@ -770,14 +707,20 @@
           "values": false
         },
         "textMode": "value_and_name",
-        "wideLayout": true
+        "wideLayout": true,
+        "minVizWidth": 220,
+        "minVizHeight": 60,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 20
+        }
       }
     },
     {
       "id": 12,
       "type": "table",
-      "title": "그룹별 상태 (장애·관측불가·주의 그룹이 위로)",
-      "description": "CPU·5xx·p95는 최근 5분 원시 메트릭 집계, 디스크는 그룹 내 모든 VM·마운트 중 최댓값. HTTP 계측이 없는 그룹의 5xx·p95는 '-'로 표시된다. 서비스·수집기 칸이 0이어도 exporter 접근불가가 있으면 그 VM의 지표는 비어 있는 것이다.",
+      "title": "그룹별 상태 (이상·관측불가·확인 그룹이 위로)",
+      "description": "서비스 Down은 HA 쌍(ha_pair)의 경우 양쪽 모두 중단일 때만 센다. CPU·5xx·p95는 최근 5분, 디스크는 그룹 내 최댓값.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -786,7 +729,7 @@
         "h": 14,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 18
       },
       "targets": [
         {
@@ -794,7 +737,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "((count by (group) (up{job=\"pxa-vm\", env=~\"$env\"} == 0) or count by (group) (pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"down\"} == 1) or count by (group) (pxa_filesystem_readonly{job=\"pxa-vm\", env=~\"$env\"} == 1)) * 0 + 3) or ((count by (group) (pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"unknown\"} == 1) or count by (group) (pxa_collector_success{job=\"pxa-vm\", env=~\"$env\"} == 0)) * 0 + 2) or ((count by (group) ((clamp(100 * (1 - sum by (group, vm) (rate(pxa_host_cpu_seconds_total{mode=\"idle\", job=\"pxa-vm\", env=~\"$env\"}[5m])) / (max by (group, vm) (pxa_host_logical_cpus{job=\"pxa-vm\", env=~\"$env\"}) > 0)), 0, 100)) >= 70) or count by (group) ((clamp(100 * (1 - pxa_host_memory_available_bytes{job=\"pxa-vm\", env=~\"$env\"} / (pxa_host_memory_total_bytes{job=\"pxa-vm\", env=~\"$env\"} > 0)), 0, 100)) >= 80) or count by (group) ((100 * (pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) / (((pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) + pxa_filesystem_avail_bytes{job=\"pxa-vm\", env=~\"$env\"}) > 0)) >= 80) or count by (group) ((100 * (1 - pxa_filesystem_files_free{job=\"pxa-vm\", env=~\"$env\"} / (pxa_filesystem_files{job=\"pxa-vm\", env=~\"$env\"} > 0))) >= 90) or count by (group) ((((100 * (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{status_class=\"5xx\", job=\"pxa-vm\", env=~\"$env\"}[5m])) or 0 * sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m]))) / (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) > 0)) or 0 * sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])))) >= 1 and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (((histogram_quantile(0.95, sum by (group, vm, service, layer, le) (rate(pxa_http_request_duration_seconds_bucket{job=\"pxa-vm\", env=~\"$env\"}[5m]))) >= 0)) >= 1 and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (pxa_log_lag_bytes{job=\"pxa-vm\", env=~\"$env\"} > 50e6) or count by (group) (pxa_application_multiproc_files{job=\"pxa-vm\", env=~\"$env\"} > 500)) * 0 + 1) or (count by (group) (up{job=\"pxa-vm\", env=~\"$env\"}) * 0)",
+          "expr": "((count by (group) (up{job=\"pxa-vm\", env=~\"$env\"} == 0) or count by (group) (pxa_service_state{state=\"down\", ha_pair=\"\", job=\"pxa-vm\", env=~\"$env\"} == 1) or count by (group) (max by (group, ha_pair, service) (pxa_service_state{state=\"up\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\"}) == 0) or count by (group) (pxa_filesystem_readonly{job=\"pxa-vm\", env=~\"$env\"} == 1)) * 0 + 3) or ((count by (group) (pxa_service_state{state=\"unknown\", job=\"pxa-vm\", env=~\"$env\"} == 1)) * 0 + 2) or ((count by (group) ((clamp(100 * (1 - sum by (group, vm) (rate(pxa_host_cpu_seconds_total{mode=\"idle\", job=\"pxa-vm\", env=~\"$env\"}[5m])) / (max by (group, vm) (pxa_host_logical_cpus{job=\"pxa-vm\", env=~\"$env\"}) > 0)), 0, 100)) >= 70) or count by (group) ((clamp(100 * (1 - pxa_host_memory_available_bytes{job=\"pxa-vm\", env=~\"$env\"} / (pxa_host_memory_total_bytes{job=\"pxa-vm\", env=~\"$env\"} > 0)), 0, 100)) >= 80) or count by (group) ((100 * (pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) / (((pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\"}) + pxa_filesystem_avail_bytes{job=\"pxa-vm\", env=~\"$env\"}) > 0)) >= 80) or count by (group) ((100 * (1 - pxa_filesystem_files_free{job=\"pxa-vm\", env=~\"$env\"} / (pxa_filesystem_files{job=\"pxa-vm\", env=~\"$env\"} > 0))) >= 90) or count by (group) (((100 * (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{status_class=\"5xx\", job=\"pxa-vm\", env=~\"$env\"}[5m])) or 0 * sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m]))) / (sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) > 0)) >= 1) and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (((histogram_quantile(0.95, sum by (group, vm, service, layer, le) (rate(pxa_http_request_duration_seconds_bucket{job=\"pxa-vm\", env=~\"$env\"}[5m]))) >= 0) >= 1) and sum by (group, vm, service, layer) (rate(pxa_http_requests_total{job=\"pxa-vm\", env=~\"$env\"}[5m])) >= 0.1) or count by (group) (pxa_log_lag_bytes{job=\"pxa-vm\", env=~\"$env\"} > 50e6) or count by (group) (pxa_application_multiproc_files{job=\"pxa-vm\", env=~\"$env\"} > 500)) * 0 + 1) or (count by (group) (up{job=\"pxa-vm\", env=~\"$env\"}) * 0)",
           "refId": "S",
           "format": "table",
           "instant": true,
@@ -827,7 +770,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "sum by (group) (pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"down\"}) or 0 * count by (group) (up{job=\"pxa-vm\", env=~\"$env\"})",
+          "expr": "((sum by (group) (pxa_service_state{state=\"down\", ha_pair=\"\", job=\"pxa-vm\", env=~\"$env\"}) or 0 * count by (group) (up{job=\"pxa-vm\", env=~\"$env\"})) + (count by (group) (max by (group, ha_pair, service) (pxa_service_state{state=\"up\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\"}) == 0) or 0 * count by (group) (up{job=\"pxa-vm\", env=~\"$env\"})))",
           "refId": "C",
           "format": "table",
           "instant": true,
@@ -840,17 +783,6 @@
           },
           "expr": "sum by (group) (pxa_service_state{job=\"pxa-vm\", env=~\"$env\", state=\"unknown\"}) or 0 * count by (group) (up{job=\"pxa-vm\", env=~\"$env\"})",
           "refId": "D",
-          "format": "table",
-          "instant": true,
-          "range": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "sum by (group) (1 - pxa_collector_success{job=\"pxa-vm\", env=~\"$env\"}) or 0 * count by (group) (up{job=\"pxa-vm\", env=~\"$env\"})",
-          "refId": "E",
           "format": "table",
           "instant": true,
           "range": false
@@ -948,7 +880,6 @@
               "Value #A": 3,
               "Value #B": 4,
               "Value #D": 5,
-              "Value #E": 6,
               "Value #F": 7,
               "Value #G": 8,
               "Value #H": 9,
@@ -1041,7 +972,7 @@
                         "index": 0
                       },
                       "1": {
-                        "text": "주의",
+                        "text": "확인",
                         "color": "orange",
                         "index": 1
                       },
@@ -1051,7 +982,7 @@
                         "index": 2
                       },
                       "3": {
-                        "text": "장애",
+                        "text": "이상",
                         "color": "red",
                         "index": 3
                       }
@@ -1233,59 +1164,6 @@
               {
                 "id": "custom.width",
                 "value": 105
-              },
-              {
-                "id": "noValue",
-                "value": "0"
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "color-background",
-                  "mode": "basic"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Value #E"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "수집기 실패"
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "green",
-                      "value": null
-                    },
-                    {
-                      "color": "purple",
-                      "value": 1
-                    }
-                  ]
-                }
-              },
-              {
-                "id": "custom.width",
-                "value": 90
               },
               {
                 "id": "noValue",
@@ -1779,7 +1657,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 27
+        "y": 32
       },
       "panels": []
     },
@@ -1787,7 +1665,7 @@
       "id": 14,
       "type": "table",
       "title": "VM 현황",
-      "description": "5xx %와 p95는 VM 안의 서비스·계층 중 가장 나쁜 값(HTTP 지표가 없으면 '-'). 그룹 합계에 묻히는 VM 하나의 이상을 드러내기 위한 열. 열 머리를 눌러 정렬한다.",
+      "description": "서비스 Down: HA 쌍의 standby는 세지 않는다(쌍 전체가 중단일 때만 셈). 5xx %와 p95는 VM 안의 서비스·계층 중 가장 나쁜 값(HTTP 지표가 없으면 '-').",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -1796,7 +1674,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 33
       },
       "targets": [
         {
@@ -1815,7 +1693,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "sum by (vm) (pxa_service_state{state=\"down\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) or 0 * max by (vm) (up{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})",
+          "expr": "((sum by (vm) (pxa_service_state{state=\"down\", ha_pair=\"\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) or 0 * max by (vm) (up{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})) + (count by (vm) ((pxa_service_state{state=\"down\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"} == 1) and on (ha_pair, service) (max by (ha_pair, service) (pxa_service_state{state=\"up\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\"}) == 0)) or 0 * max by (vm) (up{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})))",
           "refId": "B",
           "format": "table",
           "instant": true,
@@ -2646,16 +2524,16 @@
       "id": 15,
       "type": "table",
       "title": "서비스 상태 (중단·판정불가가 위로)",
-      "description": "",
+      "description": "HA 쌍에서 상대 서버가 정상인 standby는 '대기'로 표시한다.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
       },
       "gridPos": {
         "h": 9,
-        "w": 12,
+        "w": 8,
         "x": 0,
-        "y": 39
+        "y": 44
       },
       "targets": [
         {
@@ -2663,7 +2541,7 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "(2 * max by (vm, service) (pxa_service_state{state=\"down\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})) + max by (vm, service) (pxa_service_state{state=\"unknown\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})",
+          "expr": "(2 * max by (vm, service, ha_pair) (pxa_service_state{state=\"down\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) + max by (vm, service, ha_pair) (pxa_service_state{state=\"unknown\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})) - 3 * ((max by (vm, service, ha_pair) (pxa_service_state{state=\"down\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) * on (ha_pair, service) group_left () max by (ha_pair, service) (pxa_service_state{state=\"up\", ha_pair!=\"\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\"})) or (2 * max by (vm, service, ha_pair) (pxa_service_state{state=\"down\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) + max by (vm, service, ha_pair) (pxa_service_state{state=\"unknown\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})) * 0)",
           "refId": "A",
           "format": "table",
           "instant": true,
@@ -2768,6 +2646,10 @@
                       "2": {
                         "text": "중단",
                         "color": "red"
+                      },
+                      "-1": {
+                        "text": "대기(standby)",
+                        "color": "blue"
                       }
                     }
                   }
@@ -2809,10 +2691,10 @@
       }
     },
     {
-      "id": 16,
+      "id": 25,
       "type": "timeseries",
-      "title": "파일시스템 사용률 (VM·마운트별)",
-      "description": "df와 같은 정의(used / (used + avail)). 상위 N개만 표시",
+      "title": "서비스 프로세스 메모리(RSS)",
+      "description": "공유 페이지가 중복 합산될 수 있음",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds}"
@@ -2820,9 +2702,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 39
+        "w": 8,
+        "x": 8,
+        "y": 44
       },
       "targets": [
         {
@@ -2830,22 +2712,75 @@
             "type": "prometheus",
             "uid": "${ds}"
           },
-          "expr": "topk($topn, 100 * (pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) / (((pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) + pxa_filesystem_avail_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) > 0))",
+          "expr": "topk($topn, pxa_service_process_resident_memory_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})",
           "refId": "A",
-          "legendFormat": "{{vm}} {{mountpoint}}"
+          "legendFormat": "{{vm}} / {{service}}"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
+          "unit": "bytes",
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "서비스 프로세스 CPU (코어 수)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "interval": "30s",
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 16,
+        "y": 44
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
           },
-          "min": 0,
-          "max": 100
+          "expr": "topk($topn, rate(pxa_service_process_cpu_seconds_total{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{vm}} / {{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
         },
         "overrides": []
       },
@@ -2879,7 +2814,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 53
       },
       "targets": [
         {
@@ -2890,6 +2825,63 @@
           "expr": "topk($topn, clamp(100 * (1 - sum by (group, vm) (rate(pxa_host_cpu_seconds_total{mode=\"idle\", job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}[$__rate_interval])) / (max by (group, vm) (pxa_host_logical_cpus{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) > 0)), 0, 100))",
           "refId": "A",
           "legendFormat": "{{vm}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "파일시스템 사용률 (VM·마운트별)",
+      "description": "df와 같은 정의(used / (used + avail)). 상위 N개만 표시",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "interval": "30s",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 53
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk($topn, 100 * (pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) / (((pxa_filesystem_size_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"} - pxa_filesystem_free_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) + pxa_filesystem_avail_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}) > 0))",
+          "refId": "A",
+          "legendFormat": "{{vm}} {{mountpoint}}"
         }
       ],
       "fieldConfig": {
@@ -2935,8 +2927,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 48
+        "x": 0,
+        "y": 61
       },
       "targets": [
         {
@@ -2991,9 +2983,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 56
+        "w": 12,
+        "x": 12,
+        "y": 61
       },
       "targets": [
         {
@@ -3050,7 +3042,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 64
+        "y": 69
       },
       "targets": [
         {
@@ -3105,7 +3097,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 64
+        "y": 69
       },
       "targets": [
         {
@@ -3160,7 +3152,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 72
+        "y": 77
       },
       "targets": [
         {
@@ -3215,7 +3207,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 72
+        "y": 77
       },
       "targets": [
         {
@@ -3270,7 +3262,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 80
+        "y": 85
       },
       "targets": [
         {
@@ -3327,7 +3319,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 80
+        "y": 85
       },
       "targets": [
         {
@@ -3338,116 +3330,6 @@
           "expr": "topk($topn, (pxa_host_load1{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"} / (pxa_host_logical_cpus{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"} > 0)))",
           "refId": "A",
           "legendFormat": "{{vm}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 25,
-      "type": "timeseries",
-      "title": "서비스 프로세스 메모리(RSS)",
-      "description": "공유 페이지가 중복 합산될 수 있음",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "interval": "30s",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 88
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "topk($topn, pxa_service_process_resident_memory_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})",
-          "refId": "A",
-          "legendFormat": "{{vm}} / {{service}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
-      "id": 26,
-      "type": "timeseries",
-      "title": "서비스 프로세스 CPU (코어 수)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "interval": "30s",
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 88
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "topk($topn, rate(pxa_service_process_cpu_seconds_total{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}[$__rate_interval]))",
-          "refId": "A",
-          "legendFormat": "{{vm}} / {{service}}"
         }
       ],
       "fieldConfig": {
@@ -3492,7 +3374,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 96
+        "y": 93
       },
       "targets": [
         {
@@ -3547,7 +3429,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 96
+        "y": 93
       },
       "targets": [
         {
@@ -3603,7 +3485,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 104
+        "y": 101
       },
       "targets": [
         {
@@ -3658,7 +3540,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 104
+        "y": 101
       },
       "targets": [
         {
@@ -3711,9 +3593,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 24,
         "x": 0,
-        "y": 112
+        "y": 109
       },
       "targets": [
         {
@@ -3767,9 +3649,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 112
+        "w": 24,
+        "x": 0,
+        "y": 117
       },
       "targets": [
         {
@@ -3824,7 +3706,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 120
+        "y": 125
       },
       "targets": [
         {
@@ -3879,7 +3761,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 120
+        "y": 125
       },
       "targets": [
         {
@@ -3935,7 +3817,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 120
+        "y": 125
       },
       "targets": [
         {

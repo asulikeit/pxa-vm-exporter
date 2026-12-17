@@ -29,6 +29,11 @@ spec:
       labels: {env: prd, group: web, vm: web-01}
     - targets: ["10.20.1.12:19100"]
       labels: {env: prd, group: ap, vm: ap-01}
+    # active-standby 쌍: 두 서버에 같은 ha_pair 값을 준다(역할 라벨은 붙이지 않는다)
+    # - targets: ["10.20.1.21:19100"]
+    #   labels: {env: prd, group: db, vm: db-01, ha_pair: db}
+    # - targets: ["10.20.1.22:19100"]
+    #   labels: {env: prd, group: db, vm: db-02, ha_pair: db}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -49,11 +54,23 @@ spec:
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}: exporter에 접근할 수 없음"
         - alert: PxaServiceDown
-          expr: pxa_service_state{job="pxa-vm", state="down"} == 1
+          expr: pxa_service_state{job="pxa-vm", state="down", ha_pair=""} == 1   # HA 쌍은 아래 규칙에서 판정
           for: 1m
           labels: {severity: critical}
           annotations:
             summary: "[{{ $labels.group }}] {{ $labels.vm }}/{{ $labels.service }}: 서비스 중단"
+        - alert: PxaHaServiceDown
+          expr: max by (env, group, ha_pair, service) (pxa_service_state{job="pxa-vm", ha_pair!="", state="up"}) == 0
+          for: 1m
+          labels: {severity: critical}
+          annotations:
+            summary: "[{{ $labels.group }}] HA {{ $labels.ha_pair }}/{{ $labels.service }}: active·standby 모두 중단"
+        - alert: PxaHaBothActive   # 양쪽 동시 실행이 정상인 서비스라면 이 규칙을 지운다
+          expr: sum by (env, group, ha_pair, service) (pxa_service_state{job="pxa-vm", ha_pair!="", state="up"}) > 1
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: "[{{ $labels.group }}] HA {{ $labels.ha_pair }}/{{ $labels.service }}: 두 서버에서 동시에 실행 중"
         - alert: PxaServiceUnknown
           expr: pxa_service_state{job="pxa-vm", state="unknown"} == 1
           for: 2m
