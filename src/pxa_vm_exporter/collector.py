@@ -326,7 +326,10 @@ class Exporter:
                 if ev.reasons:
                     d["reasons"] = ev.reasons
             if s.access_log is not None:
-                d["access_log_readable"] = os.access(s.access_log.path, os.R_OK)
+                from .weblog import resolve_log_path
+                cur = resolve_log_path(s.access_log.path)
+                d["access_log_file"] = cur
+                d["access_log_readable"] = os.access(cur, os.R_OK)
             if s.application_metrics is not None:
                 try:
                     fams = fetch(s.application_metrics)

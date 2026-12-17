@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bisect
+import glob
 import logging
 import os
 import re
@@ -92,6 +93,19 @@ class LineParser:
         return path, f"{status[0]}xx", dur
 
 
+COMPRESSED_SUFFIXES = (".gz", ".bz2", ".xz", ".zst", ".zip", ".Z")
+
+
+def resolve_log_path(pattern: str) -> str:
+    """A path with * ? [ is a pattern for date-named logs (access.log_20261217): the match with the
+    greatest name is the current file. Compressed archives are ignored. Returns the pattern itself
+    when nothing matches, so the caller reports it as missing."""
+    if not glob.has_magic(pattern):
+        return pattern
+    names = [n for n in glob.glob(pattern) if not n.endswith(COMPRESSED_SUFFIXES) and os.path.isfile(n)]
+    return max(names) if names else pattern
+
+
 @dataclass
 class _Hist:
     counts: list[int]
@@ -141,7 +155,7 @@ class LogTailer:
 
     def _open(self) -> bool:
         try:
-            fh = open(self.cfg.path, "rb")
+            fh = open(resolve_log_path(self.cfg.path), "rb")
         except FileNotFoundError:
             self._first_open_done = True  # a file created later is read from its beginning
             return False
@@ -208,7 +222,7 @@ class LogTailer:
                     break  # budget or time exhausted: continue next poll
                 # at EOF: detect rotation / truncation
                 try:
-                    st = os.stat(cfg.path)
+                    st = os.stat(resolve_log_path(cfg.path))
                 except FileNotFoundError:
                     break  # renamed away, new file not created yet; keep old handle
                 if (st.st_dev, st.st_ino) != self._ident:
@@ -229,7 +243,7 @@ class LogTailer:
                 break
             lag = max(0, os.fstat(self._fh.fileno()).st_size - self._offset)
             try:
-                st = os.stat(cfg.path)
+                st = os.stat(resolve_log_path(cfg.path))
                 if (st.st_dev, st.st_ino) != self._ident:
                     lag += st.st_size
             except FileNotFoundError:

@@ -190,3 +190,27 @@ def test_concurrent_polls_do_not_double_count(tmp_path):
     for _ in range(50):
         t.poll()
     assert emit(t)[("pxa_log_lines_total", (("service", "web"),))] == 3000
+
+
+def test_date_named_logs_follow_newest(tmp_path):
+    """access.log_YYYYMMDD: the newest name is tailed; the day switch drains the old file first."""
+    d1, d2 = tmp_path / "access.log_20261216", tmp_path / "access.log_20261217"
+    d1.write_text(line() * 5)                       # before start: skipped (start_position end)
+    (tmp_path / "access.log_20261215.gz").write_text("x")
+    t = LogTailer(log_cfg(tmp_path / "access.log_*"))
+    t.poll()
+    with open(d1, "a") as fh:
+        fh.write(line() * 2)
+    t.poll()
+    with open(d1, "a") as fh:
+        fh.write(line() * 1)                        # last lines of the old day
+    d2.write_text(line() * 3)                       # new day's file
+    t.poll()
+    s = emit(t)
+    assert s[("pxa_log_lines_total", (("service", "web"),))] == 6
+    assert s[("pxa_log_rotations_total", (("service", "web"),))] == 1
+    assert s[("pxa_log_lag_bytes", (("service", "web"),))] == 0
+    with open(d2, "a") as fh:
+        fh.write(line() * 2)
+    t.poll()
+    assert emit(t)[("pxa_log_lines_total", (("service", "web"),))] == 8

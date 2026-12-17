@@ -28,7 +28,7 @@ services:
     checks:
       listen: {address: "0.0.0.0", port: 8443}
     access_log:
-      path: /app/webtob/log/access.log
+      path: /app/webtob/log/access.log   # 날짜별 파일이면 /app/webtob/log/access.log_* (최신 이름의 파일을 읽음)
       format: webtob_5fix4_default  # %h %t "%r" %s %b %D (%D=ms). common|combined|custom 가능
       poll_seconds: 2
       start_position: end

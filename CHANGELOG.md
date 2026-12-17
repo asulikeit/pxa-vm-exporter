@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.3
+- access_log.path에 와일드카드 지원(`access.log_*`). 이름이 가장 큰(최신 날짜) 파일을 읽고, 새 날짜 파일이 생기면 이전 파일을 끝까지 읽은 뒤 넘어간다. 압축 파일은 제외. `--check-config`에 실제 읽는 파일(`access_log_file`) 표시.
+
 ## 0.2.2
 - 프로세스 판정: argv를 한 줄 제목으로 바꾸는 프로그램(redis-server 등)도 `executable_basename`으로 일치하도록 첫 단어와 comm도 비교.
 
