@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.4
+- 프로세스 판정: 부모·자식이 서로 다른 프로그램이면(WebToB wsm→htl→hth) 각각 `min_count`에 센다. 같은 이름의 fork 워커는 이전처럼 부모 하나로 센다.
+
 ## 0.2.3
 - access_log.path에 와일드카드 지원(`access.log_*`). 이름이 가장 큰(최신 날짜) 파일을 읽고, 새 날짜 파일이 생기면 이전 파일을 끝까지 읽은 뒤 넘어간다. 압축 파일은 제외. `--check-config`에 실제 읽는 파일(`access_log_file`) 표시.
 

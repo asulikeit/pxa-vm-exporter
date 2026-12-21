@@ -434,3 +434,25 @@ def test_rewritten_proc_title_matches(fake, tmp_path):
                                       "checks": {"process": {"executable_basename": "redis-server", "min_count": 2}}}]})
     s = parse_exposition(Exporter(cfg).render().decode())
     assert sample(s, "pxa_service_state", service="redis", state="up") == 1
+
+
+def test_different_programs_in_one_tree_each_count(fake, tmp_path):
+    """WebToB: wsm starts htl and hth. All three count toward min_count 3; same-name forks still collapse."""
+    from pxa_vm_exporter.config import parse_config
+    from pxa_vm_exporter.collector import Exporter
+    from conftest import parse_exposition, sample
+    fake.add_proc(900, "wsm", ["wsm", "-b"])
+    fake.add_proc(901, "htl", ["htl", "-b"], ppid=900)
+    fake.add_proc(902, "hth", ["hth", "-b"], ppid=901)
+    fake.add_proc(903, "hth", ["hth", "-b"], ppid=902)      # same-name fork: not an extra root
+    osr = tmp_path / "os-release"; osr.write_text('ID="rhel"\n')
+    def state(n):
+        cfg = parse_config({"exporter": {"procfs_root": str(fake.proc), "sysfs_root": str(fake.sys),
+                                         "os_release_path": str(osr), "cpu_affinity": "none"},
+                            "host": {"filesystems": {"enabled": False}},
+                            "services": [{"name": "webtob", "kind": "webtob",
+                                          "checks": {"process": {"executable_basename": ["wsm", "htl", "hth"], "min_count": n}}}]})
+        s = parse_exposition(Exporter(cfg).render().decode())
+        return sample(s, "pxa_service_state", service="webtob", state="up")
+    assert state(3) == 1
+    assert state(4) == 0

@@ -137,12 +137,14 @@ def match_process(pc: ProcessCheck, table: ProcessTable, fs: Procfs, vis: ProcVi
                 matched[p.pid] = p
             elif ok is None:
                 argv_unknown = True
-        # roots: matches with no matching ancestor (fork-based workers share argv with parent)
+        # roots: matches with no matching ancestor of the same program (fork-based workers share
+        # argv with their parent). A matched ancestor running a different program (WebToB wsm
+        # starting htl/hth) does not absorb the child: each program is counted on its own.
         roots = []
         for p in matched.values():
             anc, depth = p.ppid, 0
             while anc and depth < 64:
-                if anc in matched:
+                if anc in matched and matched[anc].exe_name == p.exe_name:
                     break
                 parent = table.procs.get(anc)
                 anc = parent.ppid if parent else 0
