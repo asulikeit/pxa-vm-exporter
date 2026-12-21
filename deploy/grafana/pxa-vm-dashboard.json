@@ -163,7 +163,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 4,
         "x": 0,
         "y": 1
@@ -222,7 +222,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 3,
         "x": 4,
         "y": 1
@@ -285,7 +285,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 3,
         "x": 7,
         "y": 1
@@ -348,7 +348,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 3,
         "x": 10,
         "y": 1
@@ -411,7 +411,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 4,
         "x": 13,
         "y": 1
@@ -474,7 +474,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 4,
         "x": 17,
         "y": 1
@@ -537,7 +537,7 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 3,
         "w": 3,
         "x": 21,
         "y": 1
@@ -599,7 +599,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 4
       },
       "panels": []
     },
@@ -613,10 +613,10 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 12,
+        "h": 9,
         "w": 24,
         "x": 0,
-        "y": 6
+        "y": 5
       },
       "targets": [
         {
@@ -726,10 +726,10 @@
         "uid": "${ds}"
       },
       "gridPos": {
-        "h": 14,
+        "h": 11,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 14
       },
       "targets": [
         {
@@ -1657,7 +1657,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 25
       },
       "panels": []
     },
@@ -1674,7 +1674,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 33
+        "y": 26
       },
       "targets": [
         {
@@ -2533,7 +2533,7 @@
         "h": 9,
         "w": 8,
         "x": 0,
-        "y": 44
+        "y": 37
       },
       "targets": [
         {
@@ -2704,7 +2704,7 @@
         "h": 9,
         "w": 8,
         "x": 8,
-        "y": 44
+        "y": 37
       },
       "targets": [
         {
@@ -2759,7 +2759,7 @@
         "h": 9,
         "w": 8,
         "x": 16,
-        "y": 44
+        "y": 37
       },
       "targets": [
         {
@@ -2814,7 +2814,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 53
+        "y": 46
       },
       "targets": [
         {
@@ -2871,7 +2871,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 53
+        "y": 46
       },
       "targets": [
         {
@@ -2928,7 +2928,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 61
+        "y": 54
       },
       "targets": [
         {
@@ -2985,7 +2985,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 61
+        "y": 54
       },
       "targets": [
         {
@@ -3042,7 +3042,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 69
+        "y": 62
       },
       "targets": [
         {
@@ -3097,7 +3097,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 69
+        "y": 62
       },
       "targets": [
         {
@@ -3152,7 +3152,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 77
+        "y": 70
       },
       "targets": [
         {
@@ -3207,7 +3207,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 77
+        "y": 70
       },
       "targets": [
         {
@@ -3262,7 +3262,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 85
+        "y": 78
       },
       "targets": [
         {
@@ -3319,7 +3319,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 85
+        "y": 78
       },
       "targets": [
         {
@@ -3374,7 +3374,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 93
+        "y": 86
       },
       "targets": [
         {
@@ -3429,7 +3429,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 93
+        "y": 86
       },
       "targets": [
         {
@@ -3483,9 +3483,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 8,
         "x": 0,
-        "y": 101
+        "y": 94
       },
       "targets": [
         {
@@ -3538,9 +3538,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 101
+        "w": 8,
+        "x": 8,
+        "y": 94
       },
       "targets": [
         {
@@ -3551,6 +3551,61 @@
           "expr": "(histogram_quantile(0.95, sum by (service, kind, target, operation, le) (rate(pxa_dependency_duration_seconds_bucket{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}[$__rate_interval]))) >= 0)",
           "refId": "A",
           "legendFormat": "{{service}} {{kind}}/{{target}}/{{operation}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "VM별 요청 처리시간 p95 (상위 N)",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "interval": "30s",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 94
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk($topn, (histogram_quantile(0.95, sum by (vm, service, layer, le) (rate(pxa_http_request_duration_seconds_bucket{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}[$__rate_interval]))) >= 0))",
+          "refId": "A",
+          "legendFormat": "{{vm}} {{service}} ({{layer}})"
         }
       ],
       "fieldConfig": {
@@ -3593,9 +3648,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
-        "y": 109
+        "y": 102
       },
       "targets": [
         {
@@ -3638,61 +3693,6 @@
       }
     },
     {
-      "id": 32,
-      "type": "timeseries",
-      "title": "VM별 요청 처리시간 p95 (상위 N)",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${ds}"
-      },
-      "interval": "30s",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 117
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${ds}"
-          },
-          "expr": "topk($topn, (histogram_quantile(0.95, sum by (vm, service, layer, le) (rate(pxa_http_request_duration_seconds_bucket{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"}[$__rate_interval]))) >= 0))",
-          "refId": "A",
-          "legendFormat": "{{vm}} {{service}} ({{layer}})"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "max"
-          ],
-          "sortBy": "Max",
-          "sortDesc": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      }
-    },
-    {
       "id": 33,
       "type": "timeseries",
       "title": "WebToB 로그 적체",
@@ -3704,9 +3704,9 @@
       "interval": "30s",
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 125
+        "w": 12,
+        "x": 12,
+        "y": 102
       },
       "targets": [
         {
@@ -3760,8 +3760,8 @@
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 8,
-        "y": 125
+        "x": 0,
+        "y": 110
       },
       "targets": [
         {
@@ -3816,8 +3816,8 @@
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 16,
-        "y": 125
+        "x": 8,
+        "y": 110
       },
       "targets": [
         {
@@ -3833,6 +3833,62 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ],
+          "sortBy": "Max",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "exporter 메모리(RSS)",
+      "description": "exporter 프로세스의 상주 메모리. 보통 수십 MB이며 계속 증가하면 이상",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "interval": "30s",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 110
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds}"
+          },
+          "expr": "topk($topn, process_resident_memory_bytes{job=\"pxa-vm\", env=~\"$env\", group=\"$group\", vm=~\"$vm\"})",
+          "refId": "A",
+          "legendFormat": "{{vm}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
           "custom": {
             "lineWidth": 1,
             "fillOpacity": 8,
