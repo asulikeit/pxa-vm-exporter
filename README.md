@@ -66,7 +66,7 @@ journalctl --user -u pxa-vm-exporter -f
 - 그룹 전체가 같은 설정을 쓰려면 `exporter.listen_interface: ens192` 또는 `listen_address: "${PXA_LISTEN:-0.0.0.0}"`를 사용합니다(`${VAR}` 확장은 listen 항목에만 적용).
 - Uvicorn 다중 워커 앱은 `multiprocess_dir` 대신, 앱이 loopback(127.0.0.1)에서만 `/metrics`를 노출하고 `application_metrics.url`로 읽는 방식을 권장합니다.
 - 방화벽은 Pod CIDR이 아니라 Prometheus가 나가는 **노드의 egress IP**를 허용해야 합니다.
-- 대시보드: `deploy/grafana/gen_dashboard.py`가 개요(`pxa-vm-overview`)와 그룹 상세(`pxa-vm-group`) 대시보드를 생성합니다.
+- 대시보드: `deploy/grafana/pxa-vm-dashboard.json`(`pxa-vm-overview`)을 Grafana에서 import합니다. 전체·그룹별 요약과 선택한 그룹의 상세를 한 화면에서 봅니다.
 
 ## 테스트
 
